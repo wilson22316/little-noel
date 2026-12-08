@@ -4,7 +4,17 @@
 
 ## 狀態
 
-規劃中，尚未開始寫程式。
+階段 0（專案骨架）進行中。
+
+## 開發
+
+需要 Node.js 24（版本見 `.node-version`）。
+
+```sh
+npm install      # 安裝套件
+npm run dev      # 開發模式（含 lil-gui 調整面板）
+npm run build    # 建置正式版到 dist/
+```
 
 ## 技術棧
 
