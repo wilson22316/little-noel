@@ -1,0 +1,2 @@
+# 所有文字檔在 repo 與工作目錄一律使用 LF 換行
+* text=auto eol=lf
