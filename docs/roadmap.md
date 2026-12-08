@@ -7,7 +7,7 @@
 - [x] 建立 Vite + Vue 3 + Pinia + three.js 專案
 - [x] 建立 `src/config/`、`src/world/`、`src/stores/`、`src/ui/` 結構
 - [x] 開發模式的 lil-gui 調整面板
-- [ ] GitHub repo 與 Cloudflare Pages 自動部署
+- [x] GitHub repo 與 Cloudflare Pages 自動部署
 
 ## 階段 1：可以逛的小島
 
