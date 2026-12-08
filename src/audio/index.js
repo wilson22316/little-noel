@@ -19,6 +19,7 @@ const OFFLINE_SAMPLE_RATE = 44100
 export function createAudio({ stores }) {
   let context = null
   let graph = null
+  let tickTimer = null
   let wantedBefore = null
   const applied = { music: null, sfx: null, indoors: undefined }
 
@@ -35,7 +36,7 @@ export function createAudio({ stores }) {
     sfxBus.gain.value = 0
     musicBus.connect(master)
     sfxBus.connect(master)
-    return { musicBus, sfxBus, music: createMusic(target, musicBus), ambience: createAmbience(target, sfxBus) }
+    return { master, musicBus, sfxBus, music: createMusic(target, musicBus), ambience: createAmbience(target, sfxBus) }
   }
 
   function start() {
@@ -44,8 +45,10 @@ export function createAudio({ stores }) {
     // iOS：當成「播放」類的聲音，手機切到靜音模式也聽得到（代價：會讓其他 App 正在放的音樂暫停，spec 15）
     if (navigator.audioSession) navigator.audioSession.type = 'playback'
     context = new AudioContextClass()
+    // resume、suspend 要等一下才完成；完成時再對一次，中途又被切回來的那次才不會漏掉
+    context.addEventListener('statechange', refresh)
     graph = buildGraph(context)
-    setInterval(tick, audioConfig.tick * MS_PER_SECOND)
+    tickTimer = setInterval(tick, audioConfig.tick * MS_PER_SECOND)
   }
 
   // 要不要出聲：分頁看得到、至少一個音量不是 0
@@ -107,6 +110,24 @@ export function createAudio({ stores }) {
   document.addEventListener('visibilitychange', refresh)
 
   /**
+   * 開發面板改了 audioConfig：即時套用（CLAUDE.md：調整面板要能即時調 config）
+   * 音量、地點相關的值清掉快取，下一次 tick 重新套用；只在建立時讀一次的值在這裡直接改
+   * 殘響的 seconds、decay 和 startDelay 要重新整理才會生效
+   */
+  function applyConfig(config) {
+    if (config !== audioConfig || !context) return // 還沒點過畫面時還沒有聲音，之後建立時就會用新的值
+    applied.music = null
+    applied.sfx = null
+    applied.indoors = undefined
+    const now = context.currentTime
+    graph.master.gain.setTargetAtTime(audioConfig.master, now, audioConfig.volumeSmoothing)
+    graph.music.applyConfig(now)
+    graph.ambience.applyConfig(now)
+    clearInterval(tickTimer)
+    tickTimer = setInterval(tick, audioConfig.tick * MS_PER_SECOND)
+  }
+
+  /**
    * 開發用：用 OfflineAudioContext 算出 seconds 秒的聲音（不會播出來），回傳音量確認不是無聲
    * @param {object} [options] music、ambience：要不要算；place：環境音的地點（null 是屋外）
    */
@@ -132,6 +153,7 @@ export function createAudio({ stores }) {
   }
 
   return {
+    applyConfig,
     debug: {
       /** AudioContext 的狀態：running／suspended／interrupted；還沒點過畫面時是 null */
       get state() {

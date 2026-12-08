@@ -6,6 +6,7 @@ import { groundHeight } from './ground.js'
 import { angleDifference } from './player/playerController.js'
 
 const DEGREES_TO_RADIANS = Math.PI / 180
+const MIN_LOOK_DISTANCE = 1e-3 // 鏡頭和 target 近到這個距離（公尺）以內，lookAt(target) 就算不出方向
 
 export function createCameraRig(camera) {
   let view = 'third'
@@ -17,6 +18,7 @@ export function createCameraRig(camera) {
   const lookDirection = new THREE.Vector3()
   const back = new THREE.Vector3() // 從角色指向鏡頭的方向
   const target = new THREE.Vector3()
+  const aim = new THREE.Vector3() // 鏡頭貼在角色身上時，改看這個點（鏡頭位置＋視線方向）
 
   function limits() {
     const v = view === 'third' ? cameraConfig.thirdPerson : cameraConfig.firstPerson
@@ -75,7 +77,9 @@ export function createCameraRig(camera) {
       camera.position.copy(target).addScaledVector(back, distance)
       const floor = groundHeight(camera.position.x, camera.position.z) + third.groundClearance
       if (camera.position.y < floor) camera.position.y = floor
-      camera.lookAt(target)
+      // 在門口被牆擋到貼在 target 上時，lookAt(target) 會固定看向北方；改看視線方向，畫面才會照玩家轉的方向
+      if (camera.position.distanceToSquared(target) > MIN_LOOK_DISTANCE ** 2) camera.lookAt(target)
+      else camera.lookAt(aim.copy(camera.position).add(lookDirection))
     } else {
       camera.position.copy(player.position)
       camera.position.y += cameraConfig.firstPerson.eyeHeight

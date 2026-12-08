@@ -29,6 +29,7 @@ export function createEntrances({ scene, collision }) {
   const modules = new Map() // 地點 → 室內模組的 Promise
   const entries = new Map() // 入口 → 狀態
   let inside = null // 玩家在哪個入口的屋裡
+  let shown = null // 顯示哪個入口的室內（第一人稱時比 inside 早一點切換，見 update）
 
   function toLocal(entry, x, z) {
     const dx = x - entry.entrance.at.x
@@ -65,6 +66,7 @@ export function createEntrances({ scene, collision }) {
       entry.interior.dispose()
     }
     if (inside === entry) inside = null
+    if (shown === entry) shown = null
   }
 
   function load(entry) {
@@ -94,11 +96,12 @@ export function createEntrances({ scene, collision }) {
   }
 
   // 在屋裡：在左右牆和後牆之間、門口那面外牆以內；進出各留一點緩衝，站在門口才不會一直切換
-  function isInside(entry, position, wasInside) {
+  // extra：門口那面外牆再往外推多少也算（第一人稱的顯示用）
+  function isInside(entry, position, wasInside, extra = 0) {
     const { x, z } = toLocal(entry, position.x, position.z)
     const room = entry.interior.room
     const margin = wasInside ? interiorConfig.insideMargin : -interiorConfig.insideMargin
-    return x > room.minX && x < room.maxX && z > room.back && z < room.facade + margin
+    return x > room.minX && x < room.maxX && z > room.back && z < room.facade + margin + extra
   }
 
   function show(entry, indoors) {
@@ -108,11 +111,17 @@ export function createEntrances({ scene, collision }) {
 
   /**
    * 每一格：載入靠近的室內、開關門、判斷玩家在不在屋裡
+   * @param {object} [options]
+   * @param {boolean} [options.firstPerson] 第一人稱（鏡頭就在玩家身上）
    * @returns {string | null} 玩家在哪個地點的屋裡（places.js 的 id），屋外是 null
    */
-  function update(position, dt, elapsed) {
+  function update(position, dt, elapsed, { firstPerson = false } = {}) {
     const door = interiorConfig.door
+    // 第一人稱走到門口時，門口那面外牆離鏡頭不到 near 就會被切掉；外殼裡面是空的、室內又還沒顯示，整棟會被看穿。
+    // 所以第一人稱「隱藏外殼、顯示室內」提早到離外牆 near 的地方；燈光、下雪、只走不跑、鏡頭限制還是照 inside
+    const showMargin = firstPerson ? cameraConfig.near + interiorConfig.insideMargin : 0
     let next = null
+    let nextShown = null
     for (const entry of entries.values()) {
       const distance = Math.hypot(position.x - entry.doorX, position.z - entry.doorZ)
       if (!entry.interior && !entry.loading && distance < interiorConfig.loadDistance) load(entry)
@@ -123,14 +132,17 @@ export function createEntrances({ scene, collision }) {
         entry.open = target > entry.open ? Math.min(target, entry.open + step) : Math.max(target, entry.open - step)
         entry.entrance.door.setOpen(entry.open)
       }
-      if (entry.interior && isInside(entry, position, entry === inside)) next = entry
+      if (!entry.interior) continue
+      if (isInside(entry, position, entry === inside)) next = entry
+      if (isInside(entry, position, entry === shown, showMargin)) nextShown = entry
     }
-    if (next !== inside) {
-      if (inside) show(inside, false)
-      if (next) show(next, true)
-      inside = next
+    inside = next
+    if (nextShown !== shown) {
+      if (shown) show(shown, false)
+      if (nextShown) show(nextShown, true)
+      shown = nextShown
     }
-    inside?.interior.update?.(dt, elapsed)
+    shown?.interior.update?.(dt, elapsed)
     return inside ? inside.entrance.place : null
   }
 

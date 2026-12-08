@@ -75,7 +75,8 @@ export function addBakery(builder, place, { door = true } = {}) {
 
   // 大門、櫥窗、遮陽棚
   if (door) builder.solid(new THREE.BoxGeometry(DOOR.width, DOOR.height, DOOR.depth), colors.door, { y: DOOR.height / 2, z: front })
-  else builder.window(new THREE.PlaneGeometry(DOOR.width, DOOR.height), { y: DOOR.height / 2, z: front + DOORWAY_LIFT })
+  // 門洞要在牆腳腰帶前面，門打開時腰帶才不會橫過門洞；關門時門板會把它蓋住
+  else builder.window(new THREE.PlaneGeometry(DOOR.width, DOOR.height), { y: DOOR.height / 2, z: front + BASE_BAND.proud + DOORWAY_LIFT })
   for (const side of [-1, 1]) {
     const x = side * W * DISPLAY.x
     builder.solid(new THREE.BoxGeometry(DISPLAY.width + FRAME, DISPLAY.height + FRAME, FRAME_DEPTH), colors.bakeryTrim, {

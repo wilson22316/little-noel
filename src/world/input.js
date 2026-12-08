@@ -14,6 +14,7 @@ export function createInput({ canvas, onToggleView }) {
   const zoom = { notches: 0, scale: 1 } // 這一格畫面累積的縮放：滾輪格數（正的是拉遠）、捏合的距離倍數
   const drags = new Map() // pointerId → 上一次的位置、靈敏度、是不是手指
   let gestureScale = 1 // Safari 觸控板捏合（gesture 事件）上一次的倍數
+  const touchIds = new Set() // 螢幕上的手指（整個畫面，包括搖桿那半邊）
 
   function isBound(action, code) {
     return inputConfig.keys[action].includes(code)
@@ -90,7 +91,16 @@ export function createInput({ canvas, onToggleView }) {
     zoom.notches += (pixels / PIXELS_PER_NOTCH) * (event.ctrlKey ? inputConfig.trackpadPinchBoost : 1)
   }
 
+  function onTouchDown(event) {
+    if (event.pointerType === 'touch') touchIds.add(event.pointerId)
+  }
+
+  function onTouchUp(event) {
+    touchIds.delete(event.pointerId)
+  }
+
   // Safari 的觸控板捏合用 gesture 事件（不是 wheel）
+  // iOS 觸控螢幕的雙指捏合也會送 gesture 事件，但已經用 pointer 事件算過了：有手指在螢幕上時只擋掉整頁縮放
   function onGestureStart(event) {
     event.preventDefault()
     gestureScale = 1
@@ -98,13 +108,16 @@ export function createInput({ canvas, onToggleView }) {
 
   function onGestureChange(event) {
     event.preventDefault()
-    zoom.scale *= gestureScale / event.scale
+    if (touchIds.size === 0) zoom.scale *= gestureScale / event.scale
     gestureScale = event.scale
   }
 
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', onBlur)
+  window.addEventListener('pointerdown', onTouchDown, { capture: true })
+  window.addEventListener('pointerup', onTouchUp, { capture: true })
+  window.addEventListener('pointercancel', onTouchUp, { capture: true })
   canvas.addEventListener('pointerdown', onPointerDown)
   canvas.addEventListener('pointermove', onPointerMove)
   canvas.addEventListener('pointerup', onPointerUp)

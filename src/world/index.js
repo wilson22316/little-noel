@@ -256,7 +256,7 @@ export function createWorld({ canvas, stores }) {
     if (cameraRig.view === 'first') player.heading = cameraRig.yaw // 第一人稱：身體面向視線
 
     // 進出室內（spec 7）：外殼和室內的顯示、燈光、下雪
-    const place = entrances.update(player.position, dt, elapsed)
+    const place = entrances.update(player.position, dt, elapsed, { firstPerson: cameraRig.view === 'first' })
     if (place !== indoors) {
       indoors = place
       stores.world.indoors = place

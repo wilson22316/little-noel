@@ -19,7 +19,7 @@ export const audioConfig = {
     chords: { level: 0.05, attack: 0.08, release: 0.25 }, // 和弦（三角波，輕輕墊在後面）
     bass: { level: 0.14, attack: 0.01, decay: 0.8 }, // 低音（三角波）
     bells: { level: 0.05, decay: 0.09, frequency: 6500, q: 1.5 }, // 雪橇鈴（樂譜有標 bells 的歌才有）
-    reverb: { seconds: 2.2, decay: 3, wet: 0.3 }, // 殘響：用雜訊做的衝擊響應（decay 越大消失得越快）
+    reverb: { seconds: 2.2, decay: 3, wet: 0.3 }, // 殘響：用雜訊做的衝擊響應（decay 越大消失得越快；seconds、decay 改了要重新整理）
   },
 
   ambience: {

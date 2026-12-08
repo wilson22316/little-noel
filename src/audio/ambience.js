@@ -27,9 +27,11 @@ export function createAmbience(context, output) {
   // 爐火：轟聲（低通的棕色雜訊，和風聲錯開半段）＋嗶剝聲（高通的短雜訊）
   const fireGain = gain(0)
   fireGain.connect(output)
+  const roarFilter = filter('lowpass', a.fire.roarFilter)
+  const roarGain = gain(a.fire.roar)
   loop(brown, LOOP_SECONDS / 2)
-    .connect(filter('lowpass', a.fire.roarFilter))
-    .connect(gain(a.fire.roar))
+    .connect(roarFilter)
+    .connect(roarGain)
     .connect(fireGain)
   const crackleFilter = filter('highpass', a.fire.crackleFilter)
   crackleFilter.connect(fireGain)
@@ -96,8 +98,10 @@ export function createAmbience(context, output) {
       return
     }
     // 嗶剝聲出現的時間是隨機的（間隔是指數分布）
+    // 畫面卡住而落後的直接略過（和音樂一樣），不要在同一瞬間一起響
+    nextCrackle = Math.max(nextCrackle, now)
     while (nextCrackle < now + lookahead) {
-      crackle(Math.max(nextCrackle, now))
+      crackle(nextCrackle)
       nextCrackle += -Math.log(1 - Math.random()) / a.fire.cracklesPerSecond
     }
   }
@@ -114,6 +118,14 @@ export function createAmbience(context, output) {
     source.stop(time + f.crackleSeconds)
   }
 
+  /** 開發面板改了 audioConfig：爐火的轟聲和濾波器（風聲、爐火大小由 setPlace 重新套用） */
+  function applyConfig(now) {
+    const smoothing = audioConfig.volumeSmoothing
+    roarGain.gain.setTargetAtTime(a.fire.roar, now, smoothing)
+    roarFilter.frequency.setTargetAtTime(a.fire.roarFilter, now, smoothing)
+    crackleFilter.frequency.setTargetAtTime(a.fire.crackleFilter, now, smoothing)
+  }
+
   setPlace(null, context.currentTime)
-  return { setPlace, update }
+  return { setPlace, update, applyConfig }
 }

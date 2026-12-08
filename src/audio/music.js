@@ -129,7 +129,12 @@ export function createMusic(context, output) {
     source.stop(time + b.decay)
   }
 
-  return { update }
+  /** 開發面板改了 audioConfig：殘響的音量（旋律、和弦、低音、鈴聲的參數本來就是每個音符即時讀） */
+  function applyConfig(now) {
+    wet.gain.setTargetAtTime(m.reverb.wet, now, audioConfig.volumeSmoothing)
+  }
+
+  return { update, applyConfig }
 }
 
 // 樂譜 → 依時間排好的音符 { type, time, duration, midi | midis }（秒），和整首的長度

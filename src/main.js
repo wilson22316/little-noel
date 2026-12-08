@@ -27,6 +27,11 @@ const audio = createAudio({ stores: { world: worldStore, settings } }) // 第一
 if (import.meta.env.DEV) {
   window.__littleNoel = { ...world.debug, audio: audio.debug } // 除錯用：在瀏覽器主控台查看場景、聲音
   import('./dev/devPanel.js').then(({ createDevPanel }) => {
-    createDevPanel({ onChange: world.applyConfig })
+    createDevPanel({
+      onChange: (config) => {
+        world.applyConfig(config)
+        audio.applyConfig(config)
+      },
+    })
   })
 }
