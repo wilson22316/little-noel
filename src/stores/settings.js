@@ -1,5 +1,7 @@
 // 玩家設定（spec 11）：UI 寫入、world 讀取，存在 localStorage
 import { defineStore } from 'pinia'
+import { audioConfig } from '../config/audio.js'
+import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
 import { timeConfig } from '../config/time.js'
 
@@ -13,7 +15,14 @@ function defaults() {
     autoRun: true, // 自動奔跑：朝同一方向走一陣子後自動變跑（只影響電腦鍵盤）
     quality: touch ? renderConfig.defaultQuality.touch : renderConfig.defaultQuality.desktop,
     timeOfDay: timeConfig.defaultTime,
+    outfit: playerConfig.defaultOutfit, // 角色外觀（player.js 的 outfits）
+    musicVolume: audioConfig.defaultMusicVolume, // 音樂音量（0～1）
+    sfxVolume: audioConfig.defaultSfxVolume, // 音效音量（0～1，目前是環境音）
   }
+}
+
+function isVolume(value) {
+  return typeof value === 'number' && value >= 0 && value <= 1
 }
 
 // 讀取存過的設定；值不合法就用預設值
@@ -24,6 +33,9 @@ function load() {
     if (typeof saved.autoRun === 'boolean') result.autoRun = saved.autoRun
     if (saved.quality in renderConfig.quality) result.quality = saved.quality
     if (TIMES.includes(saved.timeOfDay)) result.timeOfDay = saved.timeOfDay
+    if (saved.outfit in playerConfig.outfits) result.outfit = saved.outfit
+    if (isVolume(saved.musicVolume)) result.musicVolume = saved.musicVolume
+    if (isVolume(saved.sfxVolume)) result.sfxVolume = saved.sfxVolume
   } catch {
     // 讀不到或格式壞掉就用預設值
   }

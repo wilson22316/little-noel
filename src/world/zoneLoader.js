@@ -1,5 +1,5 @@
 // 分區懶載入（CLAUDE.md、spec 14）：每一區的模型用動態 import() 分開打包，
-// 玩家靠近（或傳送前）才載入；載入後放進場景、加上碰撞
+// 玩家靠近（或傳送前）才載入；載入後放進場景、加上碰撞、地板和可以進去的建築
 import { townConfig } from '../config/town.js'
 import { getPlace } from '../data/places.js'
 import { placePosition } from './layout.js'
@@ -13,12 +13,14 @@ const zoneList = [
 ]
 
 /**
- * createZone() 回傳 { object, colliders（世界座標）, dispose(), update?(dt, elapsed) }
+ * createZone() 回傳 { object, colliders（世界座標）, dispose(), update?(dt, elapsed),
+ *   floors?（有高度的地板，世界座標）, entrances?（可以進去的建築，見 entrances.js） }
  * @param {object} options
  * @param {THREE.Scene} options.scene
  * @param {object} options.collision 碰撞世界（collision.js）
+ * @param {object} options.entrances 可以進去的建築（entrances.js）
  */
-export function createZoneLoader({ scene, collision }) {
+export function createZoneLoader({ scene, collision, entrances }) {
   const requests = new Map() // 區域 → 載入中或已載入的 Promise
   const mounted = new Map() // 區域 → { module, zone }
 
@@ -35,13 +37,17 @@ export function createZoneLoader({ scene, collision }) {
     const zone = module.createZone()
     scene.add(zone.object)
     for (const c of zone.colliders) collision.add(c)
+    for (const f of zone.floors ?? []) collision.addFloor(f)
+    for (const e of zone.entrances ?? []) entrances.add(e)
     mounted.set(entry, { module, zone })
   }
 
   function unmount(entry) {
     const { zone } = mounted.get(entry)
+    for (const e of zone.entrances ?? []) entrances.remove(e)
     scene.remove(zone.object)
     for (const c of zone.colliders) collision.remove(c)
+    for (const f of zone.floors ?? []) collision.removeFloor(f)
     zone.dispose()
   }
 

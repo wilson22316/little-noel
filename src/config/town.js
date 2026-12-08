@@ -52,12 +52,20 @@ export const townConfig = {
       columnSpacing: 2.3, // 窗戶左右間距
       windowWidth: 1.1,
       windowHeight: 1.8,
+      door: { width: 1.3, height: 2.4, depth: 0.15 }, // 大門（自己的家會自動開關）
     },
     streetSign: { height: 3.4, width: 3.4, signHeight: 0.6 }, // 路口的路牌
   },
 
   // 百種麵包店（spec 2.2）：正面在 ringRadius.middle
-  bakery: { width: 16, depth: 12, height: 7.5, roofHeight: 4.2, loafLength: 6.4 },
+  bakery: {
+    width: 16,
+    depth: 12,
+    height: 7.5,
+    roofHeight: 4.2,
+    loafLength: 6.4,
+    door: { width: 2.2, height: 3.1, depth: 0.2 }, // 雙開門，會自動開關
+  },
 
   // 路燈：沿放射路兩側，和第 1 圈的路口兩側
   streetLights: {

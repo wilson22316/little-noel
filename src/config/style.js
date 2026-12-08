@@ -65,6 +65,48 @@ export const styleConfig = {
     gardenShade: 0.82, // 住宅最下面一層（半地下）的牆比較暗
   },
 
+  // 室內（spec 7）：會亮的窗戶、燈、燈串顏色在 time.js
+  interiors: {
+    trim: '#f2e4c6', // 線板、門框、窗框
+    ceiling: '#f4ecdc',
+    wood: '#8a5a44', // 家具的木頭
+    darkWood: '#5e3b2a',
+    brass: '#d9a441', // 門把、燭台
+    candle: '#f6efe0', // 還沒點的蠟燭
+    flames: ['#ff7a1a', '#ffb43a', '#ffe08a'], // 火焰：外、中、內
+    log: '#6b3f2a',
+    soot: '#2b2036', // 爐口裡面
+    gifts: ['#d8352b', '#3d6fb8', '#f5b82e', '#4c9c66'],
+    treeGreen: '#2a8a52',
+    treeSkirt: '#d8352b',
+    star: '#ffd46b',
+    home: {
+      floor: ['#9a6a45', '#8a5d3c', '#a5744d'], // 木地板，輪流的木條
+      wallpaper: ['#2f6b4f', '#2a6147'], // 深松綠條紋壁紙
+      wainscot: '#7a4e34',
+      brick: '#a4513d', // 火爐的磚牆
+      mantel: '#f2e4c6',
+      hearth: '#c9b79a',
+      rug: ['#c0392b', '#e8c46a'],
+      sofa: '#3d6fb8',
+      cushion: '#e8b23a', // 寵物墊
+      stockings: ['#d8352b', '#f4f7fc'], // 襪子、襪口
+      garland: '#2a7a45',
+      tableCloth: '#f4f7fc',
+    },
+    bakery: {
+      floor: ['#f2e4c6', '#8a5a44'], // 格子地磚
+      wallpaper: ['#f6eedb', '#efe2c8'],
+      wainscot: '#e2d2b0',
+      counter: '#8a5a44',
+      counterTop: '#f4f1e8',
+      brick: '#b5614a', // 磚窯
+      bread: ['#d99a4e', '#c27f3a', '#e8b76a', '#a8642c'], // 麵包烤色
+      register: '#d8352b',
+      pastry: ['#f7d6dc', '#f5b82e', '#7a4a32'],
+    },
+  },
+
   // 雪花
   snowflakeColor: '#ffffff',
   snowflakeOpacity: 0.9,
@@ -88,5 +130,6 @@ export const styleConfig = {
   signs: {
     shop: { weight: 'bold', family: 'Georgia, "Times New Roman", serif', background: '#2b2036', border: '#f5b82e', text: '#ffd46b' },
     street: { weight: 'bold', family: 'Arial, Helvetica, sans-serif', background: '#2f6b45', border: '#f4f7fc', text: '#f4f7fc' }, // 紐約街牌的綠色
+    chalk: { weight: 'bold', family: 'Georgia, "Times New Roman", serif', background: '#2f3a33', border: '#8a5a44', text: '#f4f1e8' }, // 麵包店的黑板
   },
 }

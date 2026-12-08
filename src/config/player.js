@@ -1,17 +1,47 @@
-// 玩家角色的外觀：風格實驗室的圓頭小人（spec 8）
+// 玩家角色的外觀：風格實驗室的圓頭小人（spec 8），可以換裝成聖誕老人
 // 外觀之後會換成 Blender 模型，移動、碰撞、鏡頭都不依賴這裡的數值
 export const playerConfig = {
-  height: 1.5, // 整體身高（公尺），下面的形狀會等比例縮放到這個高度
+  height: 1.5, // 整體身高（公尺），以冬裝毛帽的毛球頂端為準；換裝不會改變身體大小
 
-  colors: {
-    coat: '#3f7fd9', // 藍外套
-    hat: '#e8b23a', // 芥末黃毛帽
-    pompom: '#f4f7fc', // 毛帽的毛球
-    scarf: '#e23b3b', // 紅圍巾
-    mittens: '#e23b3b', // 手套
-    skin: '#d9a27c',
-    legs: '#2d3142',
-    eyes: '#1d1a26',
+  defaultOutfit: 'winter', // 第一次進來穿哪一套
+
+  // 外觀選項（設定彈窗的「外觀」）：hat 是帽子樣式；聖誕老人另外有鬍子（beard）和腰帶（belt）
+  outfits: {
+    // 冬裝：藍外套、芥末黃毛帽、紅圍巾
+    winter: {
+      hat: 'beanie',
+      colors: {
+        coat: '#3f7fd9',
+        hat: '#e8b23a',
+        pompom: '#f4f7fc', // 帽子的毛球
+        scarf: '#e23b3b',
+        mittens: '#e23b3b', // 手套
+        skin: '#d9a27c',
+        legs: '#2d3142',
+        eyes: '#1d1a26',
+      },
+    },
+    // 聖誕老人（程式生成，之後換成 Blender 模型；階段 5 送禮也穿這套）：紅衣、白鬍子、紅帽
+    santa: {
+      hat: 'santa',
+      beard: true,
+      belt: true,
+      colors: {
+        coat: '#d8352b',
+        hat: '#d8352b',
+        pompom: '#f4f7fc',
+        scarf: '#f4f7fc', // 白色毛領
+        fur: '#f4f7fc', // 帽緣、衣襬的白毛
+        beard: '#f4f7fc',
+        nose: '#e8887a',
+        belt: '#2b2036',
+        buckle: '#f5b82e',
+        mittens: '#f4f7fc',
+        skin: '#e3b08c',
+        legs: '#2b2036', // 黑靴
+        eyes: '#1d1a26',
+      },
+    },
   },
 
   // 形狀（風格實驗室的比例，單位任意，最後會縮放到 height）
@@ -42,6 +72,23 @@ export const playerConfig = {
     shoulderHeight: 0.84, // 肩膀高度
     armTilt: 0.25, // 手臂往外張開的角度（弧度）
     mittenRadius: 0.09,
+
+    // 聖誕老人的零件（高度從頭的中心算起，負的是往下）
+    santa: {
+      brimLift: 0.42, // 帽緣在頭中心上方多高（頭半徑的倍數）
+      brimRadius: 0.4,
+      brimTube: 0.09,
+      hatRadius: 0.4, // 尖帽底部半徑（和帽緣一樣大，頭頂才不會露出來）
+      hatHeight: 0.62,
+      hatTilt: 0.45, // 尖帽往後倒的角度（弧度）
+      tipRadius: 0.1, // 帽尖的毛球
+      beard: { x: 0.34, y: 0.28, z: 0.24, drop: 0.31, out: 0.22 }, // 鬍子（橢球的三個半徑、往下、往前）
+      mustache: { radius: 0.075, spread: 0.075, drop: 0.1, out: 0.37, stretch: 1.4, flatten: 0.8 }, // 八字鬍（stretch：左右拉長；flatten：上下壓扁）
+      nose: { radius: 0.055, drop: 0.04, out: 0.42 },
+      belt: { height: 0.09, y: 0.2, proud: 0.01 }, // 腰帶（y：從臀部算起的高度；proud：比身體凸出多少）
+      buckle: { width: 0.13, height: 0.11, depth: 0.04 },
+      hem: { y: 0, radius: 0.31, tube: 0.06 }, // 衣襬的白毛（y：從臀部算起）
+    },
   },
 
   // 動作

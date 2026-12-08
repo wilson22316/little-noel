@@ -1,14 +1,19 @@
-// 玩家角色的外觀：程式生成的圓頭小人（spec 8，參考風格實驗室）
+// 玩家角色的外觀：程式生成的圓頭小人（spec 8，參考風格實驗室），可以換裝成聖誕老人
 // 只管外觀和擺動手腳；移動、碰撞、鏡頭不依賴這裡，之後可以整個換成 Blender 的 .glb
-// 介面：object（腳底在原點、面向 +Z）、update(dt, { speed, runAmount })
+// 介面：createPlayerModel(outfit) → { object（腳底在原點、面向 +Z）, update(dt, { speed, runAmount }), dispose() }
 import * as THREE from 'three'
 import { playerConfig } from '../../config/player.js'
 import { createMaterial, disposeMaterial } from '../materials.js'
 
 const HALF = 0.5
 
-export function createPlayerModel() {
-  const { shape: s, colors: c } = playerConfig
+/**
+ * @param {string} [outfitId] player.js 的 outfits 裡的哪一套（winter／santa）；不認得就穿預設那套
+ */
+export function createPlayerModel(outfitId = playerConfig.defaultOutfit) {
+  const s = playerConfig.shape
+  const outfit = playerConfig.outfits[outfitId] ?? playerConfig.outfits[playerConfig.defaultOutfit]
+  const c = outfit.colors
   const root = new THREE.Group()
   const scaled = new THREE.Group() // 縮放到設定的身高
   const body = new THREE.Group() // 臀部以上（以臀部為支點上下彈跳、前傾）
@@ -23,6 +28,8 @@ export function createPlayerModel() {
   }
   const capsule = (radius, totalLength) =>
     new THREE.CapsuleGeometry(radius, Math.max(0, totalLength - radius * 2), s.segments / 4, s.segments)
+  const sphere = (radius) => new THREE.SphereGeometry(radius, s.segments, s.segments / 2)
+  const ring = (radius, tube) => new THREE.TorusGeometry(radius, tube, s.segments / 2, s.segments)
 
   // 腿：以臀部為支點擺動
   const legs = [-1, 1].map((side) => {
@@ -47,27 +54,22 @@ export function createPlayerModel() {
     pivot.rotation.z = side * s.armTilt
     const arm = mesh(capsule(s.armRadius, s.armLength), c.coat)
     arm.position.y = -s.armLength * HALF
-    const mitten = mesh(new THREE.SphereGeometry(s.mittenRadius, s.segments, s.segments / 2), c.mittens)
+    const mitten = mesh(sphere(s.mittenRadius), c.mittens)
     mitten.position.y = -s.armLength
     pivot.add(arm, mitten)
     body.add(pivot)
     return pivot
   })
 
-  // 頭、毛帽、毛球、圍巾、眼睛
+  // 頭、圍巾（聖誕老人是白毛領）、眼睛
   const neck = s.bodyHeight + s.neckGap
   const headY = neck + s.headRadius * s.headSink
   const head = mesh(new THREE.SphereGeometry(s.headRadius, s.segments, s.segments * 0.75), c.skin)
   head.position.y = headY
-  const hatRadius = s.headRadius * s.hatScale
-  const hat = mesh(new THREE.SphereGeometry(hatRadius, s.segments, s.segments / 2, 0, Math.PI * 2, 0, Math.PI * HALF), c.hat)
-  hat.position.y = headY + s.headRadius * s.hatLift
-  const pompom = mesh(new THREE.SphereGeometry(s.pompomRadius, s.segments / 2, s.segments / 4), c.pompom)
-  pompom.position.y = hat.position.y + hatRadius
-  const scarf = mesh(new THREE.TorusGeometry(s.scarfRadius, s.scarfTube, s.segments / 2, s.segments), c.scarf)
+  const scarf = mesh(ring(s.scarfRadius, s.scarfTube), c.scarf)
   scarf.rotation.x = Math.PI * HALF
   scarf.position.y = neck
-  body.add(head, hat, pompom, scarf)
+  body.add(head, scarf)
   const eyeMaterial = new THREE.MeshBasicMaterial({ color: c.eyes })
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(s.eyeRadius, s.segments / 2, s.segments / 4), eyeMaterial)
@@ -75,8 +77,14 @@ export function createPlayerModel() {
     body.add(eye)
   }
 
-  // 縮放到設定的身高（以毛球頂端為最高點）
-  const naturalHeight = s.legLength + pompom.position.y + s.pompomRadius
+  // 帽子
+  if (outfit.hat === 'santa') addSantaHat(body, mesh, sphere, ring, headY, c)
+  else addBeanie(body, mesh, sphere, headY, c)
+  if (outfit.beard) addBeard(body, mesh, sphere, headY, c)
+  if (outfit.belt) addBelt(body, mesh, ring, c)
+
+  // 縮放到設定的身高：以冬裝毛帽的毛球頂端為最高點，換裝時身體大小不變
+  const naturalHeight = s.legLength + headY + s.headRadius * (s.hatLift + s.hatScale) + s.pompomRadius
   scaled.scale.setScalar(playerConfig.height / naturalHeight)
 
   let phase = 0 // 步伐的相位
@@ -118,4 +126,66 @@ export function createPlayerModel() {
   }
 
   return { object: root, update, dispose }
+}
+
+// 冬裝的毛帽：半球形、頂端一顆毛球
+function addBeanie(body, mesh, sphere, headY, c) {
+  const s = playerConfig.shape
+  const hatRadius = s.headRadius * s.hatScale
+  const hat = mesh(new THREE.SphereGeometry(hatRadius, s.segments, s.segments / 2, 0, Math.PI * 2, 0, Math.PI * HALF), c.hat)
+  hat.position.y = headY + s.headRadius * s.hatLift
+  const pompom = mesh(sphere(s.pompomRadius), c.pompom)
+  pompom.position.y = hat.position.y + hatRadius
+  body.add(hat, pompom)
+}
+
+// 聖誕老人的尖帽：白色帽緣、往後倒的紅色圓錐、帽尖的白毛球
+function addSantaHat(body, mesh, sphere, ring, headY, c) {
+  const s = playerConfig.shape
+  const santa = s.santa
+  const brimY = headY + s.headRadius * santa.brimLift
+  const brim = mesh(ring(santa.brimRadius, santa.brimTube), c.fur)
+  brim.rotation.x = Math.PI * HALF
+  brim.position.y = brimY
+  const pivot = new THREE.Group() // 以帽緣中心為支點往後倒
+  pivot.position.y = brimY
+  pivot.rotation.x = -santa.hatTilt
+  const cone = mesh(new THREE.ConeGeometry(santa.hatRadius, santa.hatHeight, s.segments), c.hat)
+  cone.position.y = santa.hatHeight * HALF
+  const tip = mesh(sphere(santa.tipRadius), c.pompom)
+  tip.position.y = santa.hatHeight
+  pivot.add(cone, tip)
+  body.add(brim, pivot)
+}
+
+// 白鬍子、八字鬍、紅鼻子
+function addBeard(body, mesh, sphere, headY, c) {
+  const { beard, mustache, nose } = playerConfig.shape.santa
+  const chin = mesh(sphere(1), c.beard)
+  chin.scale.set(beard.x, beard.y, beard.z)
+  chin.position.set(0, headY - beard.drop, beard.out)
+  body.add(chin)
+  for (const side of [-1, 1]) {
+    const tuft = mesh(sphere(mustache.radius), c.beard)
+    tuft.scale.set(mustache.stretch, mustache.flatten, 1)
+    tuft.position.set(side * mustache.spread, headY - mustache.drop, mustache.out)
+    body.add(tuft)
+  }
+  const tip = mesh(sphere(nose.radius), c.nose)
+  tip.position.set(0, headY - nose.drop, nose.out)
+  body.add(tip)
+}
+
+// 黑腰帶、金扣環、衣襬的白毛
+function addBelt(body, mesh, ring, c) {
+  const s = playerConfig.shape
+  const { belt, buckle, hem } = s.santa
+  const band = mesh(new THREE.CylinderGeometry(s.bodyRadius + belt.proud, s.bodyRadius + belt.proud, belt.height, s.segments), c.belt)
+  band.position.y = belt.y
+  const clasp = mesh(new THREE.BoxGeometry(buckle.width, buckle.height, buckle.depth), c.buckle)
+  clasp.position.set(0, belt.y, s.bodyRadius + belt.proud)
+  const trim = mesh(ring(hem.radius, hem.tube), c.fur)
+  trim.rotation.x = Math.PI * HALF
+  trim.position.y = hem.y
+  body.add(band, clasp, trim)
 }

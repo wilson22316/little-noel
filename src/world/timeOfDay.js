@@ -1,5 +1,6 @@
 // 白天／夜晚（spec 9）：燈光、天空、霧、海的顏色在兩組數值之間漸變
 // amount：0 = 白天、1 = 夜晚；窗戶、路燈、燈串等用 onChange 跟著變
+// 進屋（spec 7）：環境光換成室內的暖色、太陽光變弱，也是漸變
 import * as THREE from 'three'
 import { timeConfig } from '../config/time.js'
 
@@ -13,11 +14,14 @@ export function createTimeOfDay({ scene, renderer, sky, island }) {
 
   let amount = 0 // 目前的夜晚程度
   let target = 0 // 要漸變到的夜晚程度
+  let indoor = 0 // 目前在室內的程度（0 = 屋外、1 = 屋裡）
+  let indoorTarget = 0
   const listeners = new Set()
   const sunDirection = new THREE.Vector3()
   const dayColor = new THREE.Color()
   const nightColor = new THREE.Color()
   const seaColor = new THREE.Color()
+  const indoorColor = new THREE.Color()
 
   function mix(a, b) {
     return a + (b - a) * amount
@@ -44,6 +48,12 @@ export function createTimeOfDay({ scene, renderer, sky, island }) {
     ambient.intensity = mix(d.ambientIntensity, n.ambientIntensity)
     mixColor(sun.color, d.sunColor, n.sunColor)
     sun.intensity = mix(d.sunIntensity, n.sunIntensity)
+    if (indoor > 0) {
+      ambient.color.lerp(mixColor(indoorColor, d.indoorAmbientSky, n.indoorAmbientSky), indoor)
+      ambient.groundColor.lerp(mixColor(indoorColor, d.indoorAmbientGround, n.indoorAmbientGround), indoor)
+      ambient.intensity += (mix(d.indoorAmbientIntensity, n.indoorAmbientIntensity) - ambient.intensity) * indoor
+      sun.intensity += (mix(d.indoorSunIntensity, n.indoorSunIntensity) - sun.intensity) * indoor
+    }
     sunDirection
       .set(mix(d.sunDirection.x, n.sunDirection.x), mix(d.sunDirection.y, n.sunDirection.y), mix(d.sunDirection.z, n.sunDirection.z))
       .normalize()
@@ -69,10 +79,15 @@ export function createTimeOfDay({ scene, renderer, sky, island }) {
     }
   }
 
+  /** 進屋或出門（燈光漸變） */
+  function setIndoor(value) {
+    indoorTarget = value ? 1 : 0
+  }
+
   function update(dt) {
-    if (amount === target) return
-    const step = dt / timeConfig.transitionSeconds
-    amount = target > amount ? Math.min(target, amount + step) : Math.max(target, amount - step)
+    if (amount === target && indoor === indoorTarget) return
+    amount = approach(amount, target, dt / timeConfig.transitionSeconds)
+    indoor = approach(indoor, indoorTarget, dt / timeConfig.indoorTransitionSeconds)
     apply()
   }
 
@@ -86,6 +101,7 @@ export function createTimeOfDay({ scene, renderer, sky, island }) {
     sun,
     apply,
     setTime,
+    setIndoor,
     update,
     followTarget,
     /** 註冊日夜變化時要做的事，註冊當下會先呼叫一次 */
@@ -98,4 +114,8 @@ export function createTimeOfDay({ scene, renderer, sky, island }) {
       return amount
     },
   }
+}
+
+function approach(value, target, step) {
+  return target > value ? Math.min(target, value + step) : Math.max(target, value - step)
 }

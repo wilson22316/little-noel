@@ -1,5 +1,6 @@
 // 碰撞（spec 4.4）：在地面上（XZ 平面）用圓形與方形擋住玩家，海邊也擋住
 // 碰撞物放進格子裡，只檢查玩家附近的格子
+// 另外記錄「有高度的地板」（自己家的石階、室內地板）：玩家站在上面時高度取地板和地形的最大值
 import { movementConfig } from '../config/movement.js'
 import { walkableRadius } from './ground.js'
 
@@ -10,6 +11,8 @@ const EPSILON = 1e-6 // 太小的距離視為 0，避免除以 0
  * 碰撞物：
  * - 圓形 { type: 'circle', x, z, r }
  * - 方形 { type: 'box', x, z, halfWidth, halfDepth, rotation }（rotation：繞 Y 軸的弧度，同 three.js）
+ * 地板：方形加上高度 { ..., heightBack, heightFront, maxHeight? }
+ * - 高度從方形自己座標的 -Z 端（heightBack）線性變到 +Z 端（heightFront），可做成斜坡；maxHeight 是上限
  */
 export function createCollisionWorld() {
   const cells = new Map()
@@ -82,7 +85,35 @@ export function createCollisionWorld() {
     }
   }
 
-  return { add, remove, resolve }
+  const floors = new Set()
+
+  function addFloor(floor) {
+    floor.cos = Math.cos(floor.rotation)
+    floor.sin = Math.sin(floor.rotation)
+    floors.add(floor)
+  }
+
+  function removeFloor(floor) {
+    floors.delete(floor)
+  }
+
+  /** (x, z) 上最高的地板高度；不在任何地板上時回傳 -Infinity（地板只有幾塊，直接全部檢查） */
+  function floorHeight(x, z) {
+    let height = -Infinity
+    for (const f of floors) {
+      const dx = x - f.x
+      const dz = z - f.z
+      const lx = dx * f.cos - dz * f.sin
+      const lz = dx * f.sin + dz * f.cos
+      if (Math.abs(lx) > f.halfWidth || Math.abs(lz) > f.halfDepth) continue
+      const t = (lz + f.halfDepth) / (2 * f.halfDepth)
+      const h = Math.min(f.maxHeight ?? Infinity, f.heightBack + (f.heightFront - f.heightBack) * t)
+      height = Math.max(height, h)
+    }
+    return height
+  }
+
+  return { add, remove, resolve, addFloor, removeFloor, floorHeight }
 }
 
 function pushOutOfCircle(p, radius, c) {

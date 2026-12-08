@@ -9,6 +9,7 @@ export const uiConfig = {
   },
 
   hintSeconds: 12, // 操作提示顯示幾秒後淡出
+  volumeStep: 5, // 設定頁的音量滑桿一格是幾 %
 
   // 全島地圖（spec 6）：示意比例，市區放大、外圈縮小，地名才不會擠在一起
   // 地圖座標：島的半徑 = 100

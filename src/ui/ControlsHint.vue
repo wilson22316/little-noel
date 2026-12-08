@@ -15,8 +15,8 @@ onBeforeUnmount(() => clearTimeout(timer))
 <template>
   <Transition name="fade">
     <p v-if="visible" class="hint" role="status">
-      <template v-if="isTouch">左下搖桿移動・右半邊拖曳轉視角</template>
-      <template v-else>WASD／方向鍵移動・拖曳轉視角・V 切換視角</template>
+      <template v-if="isTouch">左下搖桿移動・右半邊拖曳轉視角、雙指縮放</template>
+      <template v-else>WASD／方向鍵移動・拖曳轉視角・滾輪縮放・V 切換視角</template>
     </p>
   </Transition>
 </template>

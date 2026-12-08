@@ -1,4 +1,4 @@
-// 玩家移動（spec 4.3、4.4）：走路、自動奔跑、手機推到底跑、碰撞
+// 玩家移動（spec 4.3、4.4）：走路、自動奔跑、手機推到底跑、碰撞；室內只走不跑
 // 不依賴角色外觀；外觀只從這裡拿速度去擺手腳
 import * as THREE from 'three'
 import { movementConfig } from '../../config/movement.js'
@@ -20,9 +20,14 @@ export function createPlayerController({ collision }) {
   const reference = { x: 0, z: 0, valid: false } // 「同一方向」的參考方向
   const lastDirection = { x: 0, z: -1 } // 放開按鍵後沿這個方向減速停下
 
+  // 腳下的高度：地形，或站在石階、室內地板上時取地板的高度
+  function heightAt(x, z) {
+    return Math.max(groundHeight(x, z), collision.floorHeight(x, z))
+  }
+
   /** 直接放到某個位置（起點、傳送） */
   function placeAt(x, z, headingRadians) {
-    position.set(x, groundHeight(x, z), z)
+    position.set(x, heightAt(x, z), z)
     heading = headingRadians
     speed = 0
     runTimer = 0
@@ -38,8 +43,9 @@ export function createPlayerController({ collision }) {
    * @param {'keys' | 'stick'} move.source 來自鍵盤或手機搖桿
    * @param {number} move.amount 搖桿推多遠（0～1）
    * @param {boolean} move.autoRun 設定裡的「自動奔跑」
+   * @param {boolean} move.indoors 在室內（只走不跑）
    */
-  function update(dt, { direction, source, amount, autoRun }) {
+  function update(dt, { direction, source, amount, autoRun, indoors }) {
     const m = movementConfig
     let targetSpeed = 0
 
@@ -47,7 +53,7 @@ export function createPlayerController({ collision }) {
       trackDirection(dt, direction)
       runTimer += dt
       // 手機：推到底立刻跑；電腦：開著自動奔跑、朝同一方向走夠久才跑
-      running = source === 'stick' ? amount >= m.stickRunThreshold : autoRun && runTimer >= m.autoRunDelay
+      running = !indoors && (source === 'stick' ? amount >= m.stickRunThreshold : autoRun && runTimer >= m.autoRunDelay)
       targetSpeed = running ? m.runSpeed : m.walkSpeed
       lastDirection.x = direction.x
       lastDirection.z = direction.z
@@ -61,11 +67,15 @@ export function createPlayerController({ collision }) {
     speed = approach(speed, targetSpeed, accelerationFor(targetSpeed) * dt)
 
     if (speed > 0) {
-      position.x += lastDirection.x * speed * dt
-      position.z += lastDirection.z * speed * dt
-      collision.resolve(position, m.collisionRadius)
+      // 走得遠（例如畫面卡頓）時分成幾小步，每步都推開碰撞，才不會穿過薄牆
+      const steps = Math.ceil((speed * dt) / m.maxStepLength)
+      for (let i = 0; i < steps; i++) {
+        position.x += (lastDirection.x * speed * dt) / steps
+        position.z += (lastDirection.z * speed * dt) / steps
+        collision.resolve(position, m.collisionRadius)
+      }
     }
-    position.y = groundHeight(position.x, position.z)
+    position.y = heightAt(position.x, position.z)
 
     if (direction) {
       const targetHeading = Math.atan2(direction.x, -direction.z)

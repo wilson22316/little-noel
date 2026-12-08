@@ -1,5 +1,5 @@
 // 百種麵包店 Hundred Loaves Bakery 的外觀：奶油色的人字屋頂小店、條紋遮陽棚、門口壁燈、山牆上的大麵包
-// 室內在階段 2；之後可整個換成 Blender 模型（roadmap 階段 6）
+// 室內在 src/world/interiors/bakery.js；之後可整個換成 Blender 模型（roadmap 階段 6）
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { styleConfig } from '../../config/style.js'
@@ -11,7 +11,7 @@ const ROUNDING = 0.3
 const BASE_BAND = { height: 0.9, proud: 0.05 } // 牆腳的深色腰帶
 const ROOF = { thickness: 0.45, overhang: 0.6 } // 屋頂積雪板
 const CHIMNEY = { size: 1.1, height: 2.6, x: 0.25, z: -0.2, snow: 0.25 } // 煙囪（x、z 佔寬度、深度的比例）
-const DOOR = { width: 2.2, height: 3.1, depth: 0.2 }
+const DOORWAY_LIFT = 0.01 // 門打開時看到的門洞（浮在牆前面一點點）
 const DISPLAY = { x: 0.3, y: 2.2, width: 3.6, height: 2.6 } // 櫥窗（x 佔寬度的比例）
 const FRAME = 0.35
 const FRAME_DEPTH = 0.12
@@ -22,10 +22,16 @@ const SIGN = { y: 5.5, width: 11, height: 1.5 }
 const LOAF = { height: 1.8, depth: 0.9, lift: 0.42, out: 0.6, segments: 24 } // 山牆上的大麵包（lift 佔屋頂高度的比例）
 const SCORE = { count: 3, length: 1.5, width: 0.22, depth: 0.12, tilt: 0.6, sink: 0.05 } // 麵包表面的割紋
 const BULB_OUT = 0.15 // 山牆燈串離屋頂多遠
+const DOOR_GLASS = { width: 0.55, height: 0.4, y: 0.62, lift: 0.01 } // 門板上的玻璃（寬、高、中心高度都是佔門板的比例）
 
-/** 把麵包店的零件加進 builder；回傳自己座標系的碰撞物 */
-export function addBakery(builder, place) {
+/**
+ * 把麵包店的零件加進 builder；回傳自己座標系的碰撞物
+ * @param {object} [options]
+ * @param {boolean} [options.door] false：不做大門（改用 door.js 會開的門板），門的位置放一片門洞
+ */
+export function addBakery(builder, place, { door = true } = {}) {
   const s = townConfig.bakery
+  const DOOR = s.door
   const colors = styleConfig.town
   const { width: W, depth: D, height: H, roofHeight: R } = s
   const front = D / 2
@@ -68,7 +74,8 @@ export function addBakery(builder, place) {
   })
 
   // 大門、櫥窗、遮陽棚
-  builder.solid(new THREE.BoxGeometry(DOOR.width, DOOR.height, DOOR.depth), colors.door, { y: DOOR.height / 2, z: front })
+  if (door) builder.solid(new THREE.BoxGeometry(DOOR.width, DOOR.height, DOOR.depth), colors.door, { y: DOOR.height / 2, z: front })
+  else builder.window(new THREE.PlaneGeometry(DOOR.width, DOOR.height), { y: DOOR.height / 2, z: front + DOORWAY_LIFT })
   for (const side of [-1, 1]) {
     const x = side * W * DISPLAY.x
     builder.solid(new THREE.BoxGeometry(DISPLAY.width + FRAME, DISPLAY.height + FRAME, FRAME_DEPTH), colors.bakeryTrim, {
@@ -130,4 +137,17 @@ export function addBakery(builder, place) {
   addBulbString(builder, { x: 0, y: ridgeY, z: bulbZ }, { x: W / 2 + ROOF.overhang, y: eaveY, z: bulbZ })
 
   return [{ type: 'box', x: 0, z: 0, halfWidth: W / 2, halfDepth: D / 2 }]
+}
+
+/** 正面兩扇櫥窗的位置與大小（自己座標系；y 是中心高度），室內的窗戶也用這組 */
+export function bakeryWindows() {
+  return [-1, 1].map((side) => ({ x: side * townConfig.bakery.width * DISPLAY.x, y: DISPLAY.y, width: DISPLAY.width, height: DISPLAY.height }))
+}
+
+/** 麵包店雙開門的門板裝飾（door.js 的 decorate）：每扇一塊玻璃，外面夜晚亮燈、裡面看出去是天色 */
+export function decorateBakeryDoor(builder, leaf) {
+  const glass = () => new THREE.PlaneGeometry(leaf.width * DOOR_GLASS.width, leaf.height * DOOR_GLASS.height)
+  const y = leaf.height * DOOR_GLASS.y
+  builder.window(glass(), { y, z: leaf.depth + DOOR_GLASS.lift })
+  builder.pane(glass(), { y, z: -DOOR_GLASS.lift, ry: Math.PI })
 }

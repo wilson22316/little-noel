@@ -11,6 +11,7 @@ export const movementConfig = {
   turnSpeed: 10, // 角色轉身的速度（弧度/秒）
   collisionRadius: 0.45, // 玩家的碰撞半徑（公尺）
   collisionIterations: 3, // 每一格畫面推開碰撞的次數（角落比較不會卡住）
+  maxStepLength: 0.2, // 一格畫面移動超過這個距離就分成幾小步檢查碰撞（畫面卡頓時才不會穿過薄牆）
   stickDeadZone: 0.15, // 手機搖桿：推不到這個比例當作沒推
   stickRunThreshold: 0.9, // 手機搖桿：推超過這個比例算推到底，立刻跑
   maxFrameTime: 0.1, // 一格畫面最多算幾秒（切回分頁時不會瞬間移動一大段）

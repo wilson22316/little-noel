@@ -1,4 +1,5 @@
-// 鏡頭（spec 4.1）：第三人稱跟在角色後方、可旋轉；第一人稱在角色眼睛的位置
+// 鏡頭（spec 4.1）：第三人稱跟在角色後方、可旋轉、可縮放；第一人稱在角色眼睛的位置
+// 室內不能穿牆（spec 7）：update() 的 limit 會告訴鏡頭最多能離角色多遠
 import * as THREE from 'three'
 import { cameraConfig } from '../config/camera.js'
 import { groundHeight } from './ground.js'
@@ -10,7 +11,11 @@ export function createCameraRig(camera) {
   let view = 'third'
   let yaw = 0 // 鏡頭看的方位角（弧度，0 = 北、順時針）
   let pitch = cameraConfig.thirdPerson.pitch * DEGREES_TO_RADIANS // 俯仰角（弧度，正的是往上看）
+  let zoomTarget = cameraConfig.thirdPerson.distance // 玩家用滾輪、雙指選的距離
+  let zoomDistance = zoomTarget // 平滑跟上 zoomTarget 的距離
+  let distance = zoomTarget // 實際距離：被牆擋住時比較近
   const lookDirection = new THREE.Vector3()
+  const back = new THREE.Vector3() // 從角色指向鏡頭的方向
   const target = new THREE.Vector3()
 
   function limits() {
@@ -33,12 +38,24 @@ export function createCameraRig(camera) {
   }
 
   /**
+   * 縮放（只有第三人稱）：notches 是滾輪格數（正的是拉遠），scale 是距離再乘上的倍數（雙指捏合）
+   */
+  function zoom(notches, scale) {
+    if (view !== 'third') return
+    const z = cameraConfig.thirdPerson.zoom
+    zoomTarget = Math.max(z.min, Math.min(z.max, zoomTarget * (1 + z.perNotch) ** notches * scale))
+  }
+
+  /**
    * 每一格畫面更新鏡頭位置
    * @param {number} dt 秒
    * @param {{ position: THREE.Vector3, heading: number }} player
-   * @param {{ followAmount: number }} options followAmount：0～1，越大越快轉到角色後方（拖曳中給 0）
+   * @param {object} options
+   * @param {number} options.followAmount 0～1，越大越快轉到角色後方（拖曳中給 0）
+   * @param {(target: THREE.Vector3, direction: THREE.Vector3, distance: number) => number} [options.limit]
+   *   從 target 往 direction 最多能退多遠（室內的牆）
    */
-  function update(dt, player, { followAmount }) {
+  function update(dt, player, { followAmount, limit }) {
     const third = cameraConfig.thirdPerson
     if (view === 'third' && followAmount > 0 && third.followRate > 0) {
       const t = 1 - Math.exp(-third.followRate * followAmount * dt)
@@ -48,9 +65,14 @@ export function createCameraRig(camera) {
     lookDirection.set(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), -Math.cos(pitch) * Math.cos(yaw))
 
     if (view === 'third') {
+      zoomDistance += (zoomTarget - zoomDistance) * (1 - Math.exp(-third.zoom.smoothing * dt))
       target.copy(player.position)
       target.y += third.targetHeight
-      camera.position.copy(target).addScaledVector(lookDirection, -third.distance)
+      back.copy(lookDirection).negate()
+      // 被擋住時立刻拉近（不穿牆）；不再被擋住時慢慢退回去
+      const allowed = limit ? limit(target, back, zoomDistance) : zoomDistance
+      distance = allowed <= distance ? allowed : distance + (allowed - distance) * (1 - Math.exp(-third.wallRecoverRate * dt))
+      camera.position.copy(target).addScaledVector(back, distance)
       const floor = groundHeight(camera.position.x, camera.position.z) + third.groundClearance
       if (camera.position.y < floor) camera.position.y = floor
       camera.lookAt(target)
@@ -65,6 +87,7 @@ export function createCameraRig(camera) {
   return {
     setView,
     rotate,
+    zoom,
     update,
     get view() {
       return view
@@ -74,6 +97,10 @@ export function createCameraRig(camera) {
     },
     set yaw(value) {
       yaw = value
+    },
+    /** 第三人稱時鏡頭離角色多遠（公尺） */
+    get distance() {
+      return distance
     },
   }
 }

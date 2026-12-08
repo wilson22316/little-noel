@@ -1,14 +1,19 @@
 // 電腦與手機的操作輸入（spec 4.2）
-// 鍵盤：移動、切換視角；滑鼠拖曳：轉視角；手機右半邊拖曳：轉視角
+// 鍵盤：移動、切換視角；滑鼠拖曳：轉視角；滑鼠滾輪（觸控板捏合）：縮放
+// 手機右半邊：一指拖曳轉視角、兩指捏合縮放
 // 手機搖桿是 Vue 元件，數值透過 player store 傳進來
 import { inputConfig } from '../config/input.js'
 
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']
+const PIXELS_PER_NOTCH = 100 // 一般滑鼠的滾輪滾一格約 100 像素
+const PIXELS_PER_LINE = 16 // 有些瀏覽器的滾輪以「行」為單位（deltaMode 1）
 
 export function createInput({ canvas, onToggleView }) {
   const pressed = new Set()
   const look = { dx: 0, dy: 0 } // 這一格畫面累積的拖曳量（度）
-  const drags = new Map() // pointerId → 上一次的位置與靈敏度
+  const zoom = { notches: 0, scale: 1 } // 這一格畫面累積的縮放：滾輪格數（正的是拉遠）、捏合的距離倍數
+  const drags = new Map() // pointerId → 上一次的位置、靈敏度、是不是手指
+  let gestureScale = 1 // Safari 觸控板捏合（gesture 事件）上一次的倍數
 
   function isBound(action, code) {
     return inputConfig.keys[action].includes(code)
@@ -43,13 +48,29 @@ export function createInput({ canvas, onToggleView }) {
       if (event.clientX < window.innerWidth * inputConfig.touchLookStart) return
       sensitivity = inputConfig.touchSensitivity
     }
-    drags.set(event.pointerId, { x: event.clientX, y: event.clientY, sensitivity })
+    drags.set(event.pointerId, { x: event.clientX, y: event.clientY, sensitivity, touch: event.pointerType !== 'mouse' })
     canvas.setPointerCapture(event.pointerId)
+  }
+
+  // 右半邊有兩根手指：回傳那兩根的拖曳紀錄
+  function fingerPair() {
+    const fingers = [...drags.values()].filter((drag) => drag.touch)
+    return fingers.length >= 2 ? fingers.slice(0, 2) : null
   }
 
   function onPointerMove(event) {
     const drag = drags.get(event.pointerId)
     if (!drag) return
+    const pair = fingerPair()
+    if (pair?.includes(drag)) {
+      // 兩指捏合：只縮放、不轉視角（手指張開＝拉近）
+      const before = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y)
+      drag.x = event.clientX
+      drag.y = event.clientY
+      const after = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y)
+      if (before > 0 && after > 0) zoom.scale *= before / after
+      return
+    }
     look.dx += (event.clientX - drag.x) * drag.sensitivity
     look.dy += (event.clientY - drag.y) * drag.sensitivity
     drag.x = event.clientX
@@ -60,6 +81,27 @@ export function createInput({ canvas, onToggleView }) {
     drags.delete(event.pointerId)
   }
 
+  // 滾輪往下＝拉遠；觸控板捏合會送出帶 ctrlKey 的 wheel，要擋掉，不然整頁會放大縮小
+  function onWheel(event) {
+    event.preventDefault()
+    let pixels = event.deltaY
+    if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) pixels *= PIXELS_PER_LINE
+    else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) pixels *= window.innerHeight
+    zoom.notches += (pixels / PIXELS_PER_NOTCH) * (event.ctrlKey ? inputConfig.trackpadPinchBoost : 1)
+  }
+
+  // Safari 的觸控板捏合用 gesture 事件（不是 wheel）
+  function onGestureStart(event) {
+    event.preventDefault()
+    gestureScale = 1
+  }
+
+  function onGestureChange(event) {
+    event.preventDefault()
+    zoom.scale *= gestureScale / event.scale
+    gestureScale = event.scale
+  }
+
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', onBlur)
@@ -67,6 +109,9 @@ export function createInput({ canvas, onToggleView }) {
   canvas.addEventListener('pointermove', onPointerMove)
   canvas.addEventListener('pointerup', onPointerUp)
   canvas.addEventListener('pointercancel', onPointerUp)
+  canvas.addEventListener('wheel', onWheel, { passive: false })
+  canvas.addEventListener('gesturestart', onGestureStart)
+  canvas.addEventListener('gesturechange', onGestureChange)
 
   return {
     /** 鍵盤的移動方向：x 右、y 前，長度 0 或 1 */
@@ -82,6 +127,13 @@ export function createInput({ canvas, onToggleView }) {
       const result = { dx: look.dx, dy: look.dy }
       look.dx = 0
       look.dy = 0
+      return result
+    },
+    /** 取出這一格畫面累積的縮放並歸零：{ notches（滾輪格數）, scale（捏合倍數） } */
+    takeZoom() {
+      const result = { notches: zoom.notches, scale: zoom.scale }
+      zoom.notches = 0
+      zoom.scale = 1
       return result
     },
     /** 是否正在拖曳轉視角 */

@@ -2,6 +2,7 @@
 // 這裡是純 three.js，不 import Vue 或 Pinia；需要的 store 由 main.js 傳進來
 import * as THREE from 'three'
 import { cameraConfig } from '../config/camera.js'
+import { interiorConfig } from '../config/interiors.js'
 import { movementConfig } from '../config/movement.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
@@ -12,6 +13,7 @@ import { worldConfig } from '../config/world.js'
 import { getPlace } from '../data/places.js'
 import { createCameraRig } from './cameraRig.js'
 import { createCollisionWorld } from './collision.js'
+import { createEntrances } from './entrances.js'
 import { createForest } from './forest.js'
 import { createInput } from './input.js'
 import { createIsland } from './island.js'
@@ -79,8 +81,9 @@ export function createWorld({ canvas, stores }) {
     for (const c of forestColliders) collision.add(c)
   }
 
-  // 小鎮：路燈一直都在；聖誕樹、商店、住宅等區域靠近才載入
-  const zones = createZoneLoader({ scene, collision })
+  // 小鎮：路燈一直都在；聖誕樹、商店、住宅等區域靠近才載入；可以進去的建築靠近門口才載入室內
+  const entrances = createEntrances({ scene, collision })
+  const zones = createZoneLoader({ scene, collision, entrances })
   let streetLightColliders = []
   function rebuildTown() {
     streetLights.build()
@@ -91,12 +94,14 @@ export function createWorld({ canvas, stores }) {
   }
 
   // 玩家：外觀（可替換）＋移動（不依賴外觀）＋鏡頭
-  let playerModel = createPlayerModel()
+  let playerModel = createPlayerModel(stores.settings.outfit)
+  let appliedOutfit = stores.settings.outfit
   scene.add(playerModel.object)
   function rebuildPlayerModel() {
     scene.remove(playerModel.object)
     playerModel.dispose()
-    playerModel = createPlayerModel()
+    appliedOutfit = stores.settings.outfit
+    playerModel = createPlayerModel(appliedOutfit)
     scene.add(playerModel.object)
   }
   const player = createPlayerController({ collision })
@@ -140,7 +145,7 @@ export function createWorld({ canvas, stores }) {
   // 每一部分依賴哪些 config：開發面板改了某個 config，只重新套用用到它的部分
   const parts = [
     { configs: [worldConfig, styleConfig], apply: rebuildTerrain },
-    { configs: [townConfig, worldConfig, styleConfig], apply: rebuildTown },
+    { configs: [townConfig, worldConfig, styleConfig, interiorConfig], apply: rebuildTown },
     { configs: [styleConfig], apply: () => (sky.applyStyle(), applySurfaceStyle()) },
     { configs: [timeConfig], apply: () => time.apply() },
     { configs: [cameraConfig], apply: applyCamera },
@@ -211,8 +216,8 @@ export function createWorld({ canvas, stores }) {
       appliedQuality = stores.settings.quality
       applyQuality()
     }
+    if (stores.settings.outfit !== appliedOutfit) rebuildPlayerModel() // 換裝
     cameraRig.setView(stores.player.view)
-    playerModel.object.visible = cameraRig.view === 'third'
     const target = stores.player.teleportTarget
     if (target) {
       stores.player.teleportTarget = null
@@ -239,13 +244,25 @@ export function createWorld({ canvas, stores }) {
     return { direction: { x: x / length, z: z / length }, source, amount: stickAmount }
   }
 
-  function updatePlayer(dt) {
+  let indoors = null // 玩家在哪個地點的屋裡（places.js 的 id），屋外是 null
+  function updatePlayer(dt, elapsed) {
     const look = input.takeLook()
     cameraRig.rotate(look.dx, look.dy)
+    const zoom = input.takeZoom()
+    cameraRig.zoom(zoom.notches, zoom.scale)
 
     const move = readMovement()
-    player.update(dt, { ...move, autoRun: stores.settings.autoRun })
+    player.update(dt, { ...move, autoRun: stores.settings.autoRun, indoors: indoors !== null })
     if (cameraRig.view === 'first') player.heading = cameraRig.yaw // 第一人稱：身體面向視線
+
+    // 進出室內（spec 7）：外殼和室內的顯示、燈光、下雪
+    const place = entrances.update(player.position, dt, elapsed)
+    if (place !== indoors) {
+      indoors = place
+      stores.world.indoors = place
+      time.setIndoor(place !== null)
+      snow.object.visible = place === null
+    }
 
     playerModel.object.position.copy(player.position)
     playerModel.object.rotation.y = Math.PI - player.heading // 外觀面向 +Z，換成方位角
@@ -254,7 +271,9 @@ export function createWorld({ canvas, stores }) {
     // 第三人稱：往前走時鏡頭慢慢轉到角色後方（拖曳中、橫走、往回走時不轉）
     const forwardness = Math.max(0, Math.cos(player.heading - cameraRig.yaw))
     const followAmount = input.dragging ? 0 : Math.min(1, player.speed / movementConfig.walkSpeed) * forwardness
-    cameraRig.update(dt, player, { followAmount })
+    cameraRig.update(dt, player, { followAmount, limit: entrances.limitCamera })
+    // 第一人稱不畫自己；第三人稱的鏡頭被牆擋到太靠近角色時也不畫
+    playerModel.object.visible = cameraRig.view === 'third' && cameraRig.distance > cameraConfig.thirdPerson.hidePlayerWithin
 
     // 寫回 store 給 UI（地圖）用
     stores.player.x = player.position.x
@@ -267,7 +286,7 @@ export function createWorld({ canvas, stores }) {
     // 時間只往前算：一格最多 maxFrameTime 秒，時間倒退（例如時間戳記不連續）時當作 0
     const dt = Math.max(0, Math.min(timer.getDelta(), movementConfig.maxFrameTime))
     syncStores()
-    updatePlayer(dt)
+    updatePlayer(dt, timer.getElapsed())
     zones.update(player.position, dt, timer.getElapsed())
     updateFade(dt)
     time.update(dt)
@@ -289,6 +308,6 @@ export function createWorld({ canvas, stores }) {
     applyConfig,
     // 開發時除錯用（main.js 只在開發模式掛到 window）
     // render(timestamp)：手動推進一格畫面（瀏覽器在背景、畫面迴圈停住時測試用）
-    debug: { renderer, scene, camera, time, forest, zones, snow, post, player, cameraRig, placePlayerAt, render },
+    debug: { renderer, scene, camera, time, forest, zones, entrances, snow, post, player, cameraRig, placePlayerAt, render },
   }
 }

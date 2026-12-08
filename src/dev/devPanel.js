@@ -1,7 +1,9 @@
 // 開發用調整面板（只在 npm run dev 時載入）：自動列出 config 的數值，改了就即時套用
 import GUI from 'lil-gui'
+import { audioConfig } from '../config/audio.js'
 import { cameraConfig } from '../config/camera.js'
 import { inputConfig } from '../config/input.js'
+import { interiorConfig } from '../config/interiors.js'
 import { movementConfig } from '../config/movement.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
@@ -18,9 +20,11 @@ const groups = {
   玩家外觀: playerConfig,
   世界: worldConfig,
   小鎮: townConfig,
+  室內: interiorConfig,
   風格: styleConfig,
   日夜: timeConfig,
   繪製: renderConfig,
+  聲音: audioConfig,
 }
 
 /**

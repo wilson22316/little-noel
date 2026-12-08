@@ -59,6 +59,7 @@ function merge(list) {
 export function createBuilder({ bulbRadius = townConfig.bulbRadius } = {}) {
   const solids = []
   const windows = []
+  const panes = []
   const lamps = []
   const bulbs = [] // { position, color }
   const halos = new Map() // 光暈直徑 → [x, y, z, …]
@@ -116,6 +117,7 @@ export function createBuilder({ bulbRadius = townConfig.bulbRadius } = {}) {
       group.add(mesh)
     }
     if (windows.length) group.add(new THREE.Mesh(merge(windows), createNightMaterial('window')))
+    if (panes.length) group.add(new THREE.Mesh(merge(panes), createNightMaterial('pane')))
     if (lamps.length) group.add(new THREE.Mesh(merge(lamps), createNightMaterial('lamp')))
 
     let bulbMesh = null
@@ -159,9 +161,15 @@ export function createBuilder({ bulbRadius = townConfig.bulbRadius } = {}) {
     solid,
     sign,
     build,
+    /** 目前座標系的一點 → builder 最外層的座標（記錄位置用，例如階段 5 要放東西的地方） */
+    point,
     /** 夜晚會亮的窗戶 */
     window(geometry, at) {
       windows.push(place(geometry, at))
+    },
+    /** 從室內看出去的窗戶：白天亮、夜晚是夜空的深藍 */
+    pane(geometry, at) {
+      panes.push(place(geometry, at))
     },
     /** 夜晚會亮的燈（壁燈、路燈的燈罩） */
     lamp(geometry, at) {
@@ -240,6 +248,14 @@ export function paintStripes(geometry, colors, stripeOf) {
 /** 顏色變暗（factor < 1） */
 export function shade(color, factor) {
   return new THREE.Color(color).multiplyScalar(factor)
+}
+
+/** 建築自己座標系的 Group（at：建築的位置與旋轉 { x, z, ry }）：放會動的零件，例如門 */
+export function createFrame(at) {
+  const frame = new THREE.Group()
+  frame.position.set(at.x, 0, at.z)
+  frame.rotation.y = at.ry ?? 0
+  return frame
 }
 
 /** 物件自己座標系裡的碰撞物 → 世界座標（at：物件的位置與旋轉 { x, z, ry }） */

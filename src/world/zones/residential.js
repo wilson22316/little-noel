@@ -1,12 +1,14 @@
 // 區域：住宅區 Brownstone Row（spec 2.2、2.3）
 // 沿第 2 圈外側排成弧形、面向中心，放射路兩側空出來；最靠近「自己的家」方位的那一棟就是自己的家
+// 自己的家可以進去（spec 7）：外殼另外合併（進屋時隱藏）、大門會開、石階可以走上去
 import * as THREE from 'three'
 import { styleConfig } from '../../config/style.js'
 import { townConfig } from '../../config/town.js'
 import { worldConfig } from '../../config/world.js'
 import { getPlace } from '../../data/places.js'
-import { addBrownstone } from '../buildings/brownstone.js'
-import { createBuilder, placeColliders } from '../buildings/kit.js'
+import { addBrownstone, addStoop, addWreath, brownstoneLayout } from '../buildings/brownstone.js'
+import { createDoor } from '../buildings/door.js'
+import { createBuilder, createFrame, placeColliders } from '../buildings/kit.js'
 import { facingCenter } from '../layout.js'
 import { createRandom } from '../noise.js'
 
@@ -34,20 +36,43 @@ export function createZone() {
 
   const random = createRandom(worldConfig.seed + LIGHTS_SEED_OFFSET)
   const builder = createBuilder()
+  const homeBuilder = createBuilder() // 自己的家的外殼：進屋時整個隱藏
   const colliders = []
+  const floors = []
+  let homeAt = null
+  let homeShell = []
   bearings.forEach((bearing, i) => {
     const at = facingCenter(front, bearing, house.depth)
     const isHome = i === homeIndex
-    builder.begin(at)
-    const local = addBrownstone(builder, {
+    const shellBuilder = isHome ? homeBuilder : builder
+    shellBuilder.begin(at)
+    const shell = addBrownstone(shellBuilder, {
       color: colors.brownstones[i % colors.brownstones.length],
-      doorColor: isHome ? colors.homeDoor : colors.door,
+      doorColor: colors.door,
       isLit: () => random() < townConfig.windowLitChance,
       plaque: isHome ? home.name : undefined,
+      door: !isHome,
     })
+    shellBuilder.end()
+    builder.begin(at)
+    const stoop = addStoop(builder, { walkable: isHome })
     builder.end()
-    colliders.push(...placeColliders(local, at))
+    colliders.push(...placeColliders(stoop.colliders, at))
+    floors.push(...placeColliders(stoop.floors, at))
+    if (isHome) {
+      homeAt = at
+      homeShell = placeColliders(shell, at)
+    } else {
+      colliders.push(...placeColliders(shell, at))
+    }
   })
+
+  // 自己的家的大門：會開的門板，花圈掛在門板上
+  const { doorX, doorY, front: facade, top } = brownstoneLayout()
+  const door = createDoor({ ...house.door, color: colors.homeDoor, decorate: (leafBuilder) => addWreath(leafBuilder) })
+  door.object.position.set(doorX, doorY, facade)
+  const doorFrame = createFrame(homeAt)
+  doorFrame.add(door.object)
 
   // 路口的路牌（紐約街牌風格），面向中心
   const ring = worldConfig.ringRoads[1]
@@ -67,7 +92,30 @@ export function createZone() {
   }
 
   const built = builder.build()
-  return { object: built.object, colliders, dispose: built.dispose }
+  const homeBuilt = homeBuilder.build()
+  const group = new THREE.Group()
+  group.add(built.object, homeBuilt.object, doorFrame)
+  return {
+    object: group,
+    colliders,
+    floors,
+    entrances: [
+      {
+        place: 'home',
+        at: homeAt,
+        doorway: { x: doorX, z: facade },
+        door,
+        exterior: homeBuilt.object,
+        colliders: homeShell,
+        bounds: { halfWidth: house.width / 2, halfDepth: house.depth / 2, height: top },
+      },
+    ],
+    dispose() {
+      built.dispose()
+      homeBuilt.dispose()
+      door.dispose()
+    },
+  }
 }
 
 // from～to 被放射路切成幾段（路的兩側各空出 gap 度），每段放得下幾棟就放幾棟、置中排列

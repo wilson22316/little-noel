@@ -10,5 +10,6 @@ export const inputConfig = {
   },
   mouseSensitivity: 0.25, // 滑鼠拖曳：每移動 1 像素轉幾度
   touchSensitivity: 0.3, // 手機拖曳：每移動 1 像素轉幾度
-  touchLookStart: 0.5, // 手機：從螢幕寬度的這個比例往右，拖曳是轉視角（右半邊）
+  touchLookStart: 0.5, // 手機：從螢幕寬度的這個比例往右，拖曳是轉視角（右半邊）；兩指捏合是縮放
+  trackpadPinchBoost: 5, // 觸控板捏合（帶 ctrlKey 的 wheel）的數值比滾輪小，乘上這個倍數
 }

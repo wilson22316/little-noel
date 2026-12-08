@@ -2,6 +2,7 @@
 export const timeConfig = {
   defaultTime: 'night', // 第一次進來的時間：'day' 或 'night'
   transitionSeconds: 1.5, // 切換日夜的漸變秒數
+  indoorTransitionSeconds: 0.4, // 進出室內時燈光的漸變秒數
 
   day: {
     skyTop: '#cfe0f5', // 天頂
@@ -25,6 +26,13 @@ export const timeConfig = {
     signBrightness: 1, // 招牌
     haloOpacity: 0, // 燈的光暈
     treeGlow: 0, // 聖誕樹照亮廣場的暖光
+    // 室內（spec 7）：進屋後環境光換成室內的顏色，太陽光變弱
+    indoorAmbientSky: '#fff3e0',
+    indoorAmbientGround: '#b89a80',
+    indoorAmbientIntensity: 1.9,
+    indoorSunIntensity: 0.5,
+    paneColor: '#dbe7f5', // 從室內看出去的窗戶
+    fireGlow: 0.25, // 火爐照亮地面的暖光
   },
 
   night: {
@@ -48,5 +56,11 @@ export const timeConfig = {
     signBrightness: 0.9,
     haloOpacity: 0.85,
     treeGlow: 0.4,
+    indoorAmbientSky: '#ffd9a8',
+    indoorAmbientGround: '#7a5a48',
+    indoorAmbientIntensity: 1.5,
+    indoorSunIntensity: 0.15,
+    paneColor: '#1d2f63',
+    fireGlow: 0.6,
   },
 }

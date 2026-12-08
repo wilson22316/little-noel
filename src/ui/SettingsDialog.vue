@@ -1,14 +1,26 @@
 <script setup>
-// 設定（spec 11）：自動奔跑、畫質、白天／夜晚；改了立刻生效，存在 localStorage（settings store）
-// 傳送動畫、音量之後的階段再加
+// 設定（spec 11）：外觀、自動奔跑、畫質、白天／夜晚、音樂和音效音量；改了立刻生效，存在 localStorage（settings store）
+// 傳送動畫之後的階段再加
+import { uiConfig } from '../config/ui.js'
 import { useSettingsStore } from '../stores/settings.js'
 import ModalDialog from './ModalDialog.vue'
+
+const PERCENT = 100 // 音量存成 0～1，滑桿和顯示用 0～100%
 
 defineProps({ open: { type: Boolean, required: true } })
 const emit = defineEmits(['close'])
 const settings = useSettingsStore()
 
 const rows = [
+  {
+    key: 'outfit',
+    label: '外觀',
+    note: '換成聖誕老人：紅衣、白鬍子、紅帽',
+    options: [
+      { value: 'winter', label: '冬裝' },
+      { value: 'santa', label: '聖誕老人' },
+    ],
+  },
   {
     key: 'autoRun',
     label: '自動奔跑',
@@ -38,6 +50,13 @@ const rows = [
     ],
   },
 ]
+
+const volumes = [
+  { key: 'musicVolume', label: '音樂音量', note: '聖誕歌的音樂盒演奏；第一次點擊或觸控畫面後開始' },
+  { key: 'sfxVolume', label: '音效音量', note: '風聲、爐火聲' },
+]
+
+const percentOf = (key) => Math.round(settings[key] * PERCENT)
 </script>
 
 <template>
@@ -58,6 +77,24 @@ const rows = [
           {{ option.label }}
         </button>
       </div>
+    </div>
+    <div v-for="volume in volumes" :key="volume.key" class="row">
+      <div class="text">
+        <h3>{{ volume.label }}</h3>
+        <p>{{ volume.note }}</p>
+      </div>
+      <label class="volume">
+        <input
+          type="range"
+          min="0"
+          :max="PERCENT"
+          :step="uiConfig.volumeStep"
+          :value="percentOf(volume.key)"
+          :aria-label="volume.label"
+          @input="settings[volume.key] = $event.target.valueAsNumber / PERCENT"
+        />
+        <span>{{ percentOf(volume.key) }}%</span>
+      </label>
     </div>
   </ModalDialog>
 </template>
@@ -81,5 +118,24 @@ const rows = [
   margin: 2px 0 0;
   color: var(--ui-dim);
   font-size: 12px;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.volume input {
+  width: 120px;
+  accent-color: var(--ui-gold);
+}
+
+.volume span {
+  width: 3em;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 </style>

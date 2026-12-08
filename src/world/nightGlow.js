@@ -14,7 +14,8 @@ const GROUND_GLOW_OFFSET = -4 // 地面光暈畫的時候往鏡頭拉近一點�
 
 // 種類 → 跟著日夜變的是顏色（time.js 的哪個顏色）還是亮度（哪個數值）
 const KINDS = {
-  window: { color: 'windowColor' }, // 窗戶
+  window: { color: 'windowColor' }, // 窗戶（從外面看）
+  pane: { color: 'paneColor' }, // 從室內看出去的窗戶
   lamp: { color: 'lampColor' }, // 路燈、壁燈
   bulb: { brightness: 'bulbBrightness' }, // 燈串（燈泡各自的顏色用 instanceColor）
   sign: { brightness: 'signBrightness' }, // 招牌
@@ -54,7 +55,7 @@ export function setNightAmount(value) {
   for (const [material, key] of glows) refreshGlow(material, key)
 }
 
-/** 會跟著日夜變亮變暗的材質；kind：window／lamp／bulb／sign */
+/** 會跟著日夜變亮變暗的材質；kind：window／pane／lamp／bulb／sign */
 export function createNightMaterial(kind, params = {}) {
   const material = new THREE.MeshBasicMaterial({ ...SELF_LIT, ...params })
   materials.set(material, KINDS[kind])
