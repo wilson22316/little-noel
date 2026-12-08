@@ -1,32 +1,41 @@
 // 開發用調整面板（只在 npm run dev 時載入）：自動列出 config 的數值，改了就即時套用
 import GUI from 'lil-gui'
 import { cameraConfig } from '../config/camera.js'
-import { lightConfig } from '../config/light.js'
+import { inputConfig } from '../config/input.js'
+import { movementConfig } from '../config/movement.js'
+import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
 import { styleConfig } from '../config/style.js'
+import { timeConfig } from '../config/time.js'
+import { townConfig } from '../config/town.js'
 import { worldConfig } from '../config/world.js'
 
 // 面板上的分組：資料夾名稱 → config
 const groups = {
   鏡頭: cameraConfig,
+  移動: movementConfig,
+  操作: inputConfig,
+  玩家外觀: playerConfig,
   世界: worldConfig,
+  小鎮: townConfig,
   風格: styleConfig,
-  光源: lightConfig,
+  日夜: timeConfig,
   繪製: renderConfig,
 }
 
 /**
  * 建立調整面板
  * @param {object} options
- * @param {() => void} options.onChange 任何數值改變時呼叫
+ * @param {(config: object) => void} options.onChange 某個 config 的數值改變時呼叫，傳入那個 config
  */
 export function createDevPanel({ onChange }) {
   // 分組預設收合，手機上才不會蓋住整個畫面
   const gui = new GUI({ title: '開發調整面板', closeFolders: true })
+  gui.close()
+  gui.domElement.style.top = 'calc(env(safe-area-inset-top) + var(--ui-edge) * 2 + var(--ui-bar-height))' // 放在頂部列下面
   for (const [title, config] of Object.entries(groups)) {
-    addFolder(gui, title, config)
+    addFolder(gui, title, config).onChange(() => onChange(config))
   }
-  gui.onChange(onChange)
 }
 
 // 依數值型別加上對應的控制項；物件（例如座標）變成子資料夾
@@ -41,4 +50,5 @@ function addFolder(parent, title, config) {
       folder.add(config, key)
     }
   }
+  return folder
 }

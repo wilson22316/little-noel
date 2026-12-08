@@ -1,0 +1,85 @@
+// 分區懶載入（CLAUDE.md、spec 14）：每一區的模型用動態 import() 分開打包，
+// 玩家靠近（或傳送前）才載入；載入後放進場景、加上碰撞
+import { townConfig } from '../config/town.js'
+import { getPlace } from '../data/places.js'
+import { placePosition } from './layout.js'
+
+// 區域清單：places 是這一區包含的地點（用來算距離），load 載入區域模組（模組要匯出 createZone()）
+const zoneList = [
+  { places: ['tree-plaza'], load: () => import('./zones/plaza.js') },
+  { places: ['gift-shop', 'sweets', 'cocoa'], load: () => import('./zones/innerShops.js') },
+  { places: ['residential', 'home'], load: () => import('./zones/residential.js') },
+  { places: ['bakery'], load: () => import('./zones/bakery.js') },
+]
+
+/**
+ * createZone() 回傳 { object, colliders（世界座標）, dispose(), update?(dt, elapsed) }
+ * @param {object} options
+ * @param {THREE.Scene} options.scene
+ * @param {object} options.collision 碰撞世界（collision.js）
+ */
+export function createZoneLoader({ scene, collision }) {
+  const requests = new Map() // 區域 → 載入中或已載入的 Promise
+  const mounted = new Map() // 區域 → { module, zone }
+
+  function distanceTo(zone, x, z) {
+    return Math.min(
+      ...zone.places.map((id) => {
+        const p = placePosition(getPlace(id))
+        return Math.hypot(p.x - x, p.z - z)
+      }),
+    )
+  }
+
+  function mount(entry, module) {
+    const zone = module.createZone()
+    scene.add(zone.object)
+    for (const c of zone.colliders) collision.add(c)
+    mounted.set(entry, { module, zone })
+  }
+
+  function unmount(entry) {
+    const { zone } = mounted.get(entry)
+    scene.remove(zone.object)
+    for (const c of zone.colliders) collision.remove(c)
+    zone.dispose()
+  }
+
+  function request(entry) {
+    if (!requests.has(entry)) {
+      const promise = entry
+        .load()
+        .then((module) => mount(entry, module))
+        .catch((error) => console.error('區域載入失敗：', entry.places.join('、'), error))
+      requests.set(entry, promise)
+    }
+    return requests.get(entry)
+  }
+
+  const isNear = (entry, x, z) => distanceTo(entry, x, z) < townConfig.zoneLoadDistance
+
+  return {
+    /** 每一格：開始載入靠近玩家的區域，並更新已載入區域的動畫 */
+    update(position, dt, elapsed) {
+      for (const entry of zoneList) {
+        if (!requests.has(entry) && isNear(entry, position.x, position.z)) request(entry)
+      }
+      for (const { zone } of mounted.values()) zone.update?.(dt, elapsed)
+    },
+    /** 傳送前：等目的地附近的區域載入完成 */
+    loadNear(x, z) {
+      return Promise.all(zoneList.filter((entry) => isNear(entry, x, z)).map(request))
+    },
+    /** 開發面板改了尺寸或顏色：已載入的區域重新建立 */
+    rebuild() {
+      for (const [entry, { module }] of mounted) {
+        unmount(entry)
+        mount(entry, module)
+      }
+    },
+    /** 已載入幾個區域（除錯用） */
+    get loadedCount() {
+      return mounted.size
+    },
+  }
+}

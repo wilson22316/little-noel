@@ -1,0 +1,51 @@
+// 玩家設定（spec 11）：UI 寫入、world 讀取，存在 localStorage
+import { defineStore } from 'pinia'
+import { renderConfig } from '../config/render.js'
+import { timeConfig } from '../config/time.js'
+
+const STORAGE_KEY = 'little-noel:settings'
+const TIMES = ['day', 'night']
+
+function defaults() {
+  // 觸控裝置（手機、平板）預設用比較省電的畫質
+  const touch = window.matchMedia('(pointer: coarse)').matches
+  return {
+    autoRun: true, // 自動奔跑：朝同一方向走一陣子後自動變跑（只影響電腦鍵盤）
+    quality: touch ? renderConfig.defaultQuality.touch : renderConfig.defaultQuality.desktop,
+    timeOfDay: timeConfig.defaultTime,
+  }
+}
+
+// 讀取存過的設定；值不合法就用預設值
+function load() {
+  const result = defaults()
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {}
+    if (typeof saved.autoRun === 'boolean') result.autoRun = saved.autoRun
+    if (saved.quality in renderConfig.quality) result.quality = saved.quality
+    if (TIMES.includes(saved.timeOfDay)) result.timeOfDay = saved.timeOfDay
+  } catch {
+    // 讀不到或格式壞掉就用預設值
+  }
+  return result
+}
+
+export const useSettingsStore = defineStore('settings', {
+  state: load,
+  actions: {
+    toggleTimeOfDay() {
+      this.timeOfDay = this.timeOfDay === 'night' ? 'day' : 'night'
+    },
+  },
+})
+
+/** 設定一有變動就存起來（main.js 呼叫一次） */
+export function persistSettings(store) {
+  store.$subscribe((_mutation, state) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    } catch {
+      // 無痕模式等情況可能不能存，不影響遊玩
+    }
+  })
+}

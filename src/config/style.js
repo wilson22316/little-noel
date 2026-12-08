@@ -1,5 +1,92 @@
-// 風格與配色（之後的後製參數也放這裡，見 spec 3）
+// 風格與配色：目前是「紙上雪光小鎮」（spec 3，參考風格實驗室）
+// 換風格時只改這裡和 src/world/postprocess/，不用改模型
 export const styleConfig = {
-  backgroundColor: '#cfdde8', // 島外的背景
-  snowColor: '#f6f8fb', // 雪地
+  // 材質質感（所有程式生成的模型共用）
+  surface: {
+    roughness: 0.95,
+    metalness: 0,
+  },
+
+  // 地面與道路
+  snowColor: '#f4f7fc', // 雪地
+  shoreColor: '#c4d2e6', // 靠近海面的濕雪
+  roadColor: '#8f9cbc', // 道路
+  plazaColor: '#dcc39c', // 廣場鋪面
+
+  // 松樹
+  pineColor: '#2f7d50',
+  pineSnowColor: '#f4f7fc',
+  trunkColor: '#7a5236',
+
+  // 天空（顏色隨日夜變化，放在 time.js）
+  sky: {
+    radius: 1200, // 天空球的半徑，要小於鏡頭的 far
+    curve: 0.45, // 地平線到天頂的漸層範圍（0～1，越小越快變成天頂色）
+  },
+  // 夜晚的星星
+  stars: {
+    density: 150, // 越大星星越小越密
+    chance: 0.05, // 每一格出現星星的機率
+    size: 0.16, // 星星大小（相對於一格）
+    horizonFade: 0.12, // 接近地平線多高的範圍淡出
+    color: '#e6edff',
+  },
+
+  // 小鎮的建築與裝飾（配色：正紅、寶藍、芥末黃、松綠、金色燈光、冷白雪地）
+  town: {
+    red: '#d8352b',
+    gold: '#f5b82e',
+    cream: '#f2e4c6', // 窗框、簷口、窗台
+    door: '#6b3f2a',
+    homeDoor: '#f5b82e', // 自己的家的大門（和鄰居不一樣）
+    stone: '#c9b79a', // 石階、矮牆
+    iron: '#2b2036', // 鐵欄杆、路燈桿
+    garland: '#2a7a45', // 花圈、松枝
+    darkGlass: '#4a5266', // 沒亮燈的窗戶
+    chimney: '#8b5a4a',
+    treeGreen: '#2a8a52', // 中央聖誕樹
+    ornaments: ['#d8352b', '#f5b82e', '#5b88f0'], // 聖誕樹吊飾
+    bulbs: ['#ff4040', '#ffc44d', '#55d4ff', '#80ff70', '#ff80dc'], // 燈串
+    star: '#ffd46b', // 樹頂星星
+    haloColor: '#ffc46b', // 燈的光暈
+    gifts: ['#d8352b', '#3d6fb8', '#f5b82e', '#4c9c66'], // 樹下的禮物
+    giftShop: '#cc4134',
+    candyShop: '#f7d6dc',
+    candyStripes: ['#d8352b', '#f4f7fc'], // 拐杖糖、棒棒糖、遮陽棚
+    cocoaStand: '#7a4a32',
+    cocoaStripes: ['#7a4a32', '#f2e4c6'],
+    mug: '#d8352b',
+    cocoa: '#4a2a1c',
+    bakery: '#f2e4c6',
+    bakeryTrim: '#8a5a44',
+    bakeryStripes: ['#8a5a44', '#f2e4c6'],
+    bread: '#d99a4e',
+    brownstones: ['#8a5a44', '#a4513d', '#cc4134', '#3d6fb8', '#e6ae3f', '#4c9c66'], // 住宅外牆，依序輪流
+    gardenShade: 0.82, // 住宅最下面一層（半地下）的牆比較暗
+  },
+
+  // 雪花
+  snowflakeColor: '#ffffff',
+  snowflakeOpacity: 0.9,
+
+  // 紙上風格後製（src/world/postprocess/）：細墨線、紙張顆粒、飽和度、四角變暗
+  post: {
+    ink: '#1f2a48', // 墨線顏色
+    inkAmount: 0.42, // 墨線濃度
+    inkWidth: 1, // 墨線取樣距離（CSS 像素，越大線越粗）
+    inkBreakup: 0.45, // 墨線深淺不一的程度（像手畫）
+    depthEdge: { from: 0.04, to: 0.12 }, // 深度變化（相對）多少開始畫線、多少畫滿
+    normalEdge: { from: 0.3, to: 0.75 }, // 表面轉折多少開始畫線、多少畫滿（高畫質才有）
+    inkFade: { from: 120, to: 320 }, // 墨線在多遠開始變淡、多遠消失（公尺）
+    saturation: 1.1, // 飽和度
+    grain: 0.07, // 紙張顆粒
+    mottle: 0.02, // 紙張的大片深淺
+    vignette: 0.15, // 四角變暗
+  },
+
+  // 招牌（場景裡的名稱用英文，spec 12）
+  signs: {
+    shop: { weight: 'bold', family: 'Georgia, "Times New Roman", serif', background: '#2b2036', border: '#f5b82e', text: '#ffd46b' },
+    street: { weight: 'bold', family: 'Arial, Helvetica, sans-serif', background: '#2f6b45', border: '#f4f7fc', text: '#f4f7fc' }, // 紐約街牌的綠色
+  },
 }

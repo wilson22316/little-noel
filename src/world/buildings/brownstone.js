@@ -1,0 +1,164 @@
+// 住宅區的 brownstone 排屋外觀（spec 2.3）：門口石階（stoop）、鐵欄杆，
+// 大門掛花圈、欄杆纏松枝和燈串；一棟一棟加進同一個 builder，整區合併成幾個網格
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { styleConfig } from '../../config/style.js'
+import { townConfig } from '../../config/town.js'
+import { addBulbString, shade } from './kit.js'
+
+const ROUND_SEGMENTS = 2
+const ROUNDING = 0.15
+const GARDEN_PROUD = 0.04 // 半地下那層的牆比上面凸出一點
+const CORNICE = { height: 0.45, depth: 0.6, overhang: 0.15, top: 0.6 } // 屋頂的簷口（top：簷口離屋頂多遠）
+const ROOF_SNOW = 0.3 // 屋頂積雪厚度
+const LINTEL = { extra: 0.3, height: 0.22, depth: 0.18, gap: 0.15 } // 窗戶上方的石楣
+const SILL = { extra: 0.2, height: 0.12, depth: 0.25 } // 窗台
+const GLASS_LIFT = 0.02 // 玻璃浮在牆前面一點點
+const GARDEN_WINDOW = { x: 0.5, width: 1.6, height: 0.7 } // 半地下的窗戶（x 佔窗戶間距的比例）
+const DOOR = { width: 1.3, height: 2.4, depth: 0.15 }
+const PEDIMENT = { width: 1.9, height: 0.3, depth: 0.35, gap: 0.05 } // 大門上方的門楣
+const WREATH = { radius: 0.36, tube: 0.12, y: 1.7, out: 0.2, radialSegments: 6, tubularSegments: 18 }
+const WREATH_BOW = { width: 0.28, height: 0.2, depth: 0.1 }
+const RAIL = { height: 0.9, thickness: 0.07, balusters: 5, baluster: 0.05, newel: 0.16, newelExtra: 0.25, out: 0.05 } // 欄杆
+const GARLAND = { radius: 0.11, sides: 6, lift: 0.06 } // 纏在欄杆上的松枝
+const BULB_LIFT = 0.16 // 燈泡在欄杆上方多高
+const PLAQUE = { width: 2.4, height: 0.55, lift: 0.75 } // 自己的家的門牌（lift：在門上方多高）
+
+/**
+ * 把一棟 brownstone 加進 builder（正面朝 +Z、原點在地面中心）
+ * @param {object} options
+ * @param {string} options.color 外牆顏色
+ * @param {string} options.doorColor 大門顏色
+ * @param {() => boolean} options.isLit 每扇窗戶夜晚會不會亮（每扇呼叫一次）
+ * @param {string} [options.plaque] 門牌文字（自己的家才有）
+ * @returns 自己座標系的碰撞物
+ */
+export function addBrownstone(builder, { color, doorColor, isLit, plaque }) {
+  const h = townConfig.residential.house
+  const colors = styleConfig.town
+  const W = h.width
+  const D = h.depth
+  const top = h.parlorHeight + h.floors * h.floorHeight + CORNICE.top
+  const front = D / 2
+  const doorX = -h.columnSpacing
+
+  // 牆、半地下那層、簷口、屋頂積雪
+  builder.solid(new RoundedBoxGeometry(W, top, D, ROUND_SEGMENTS, ROUNDING), color, { y: top / 2 })
+  builder.solid(new THREE.BoxGeometry(W + GARDEN_PROUD * 2, h.parlorHeight, D + GARDEN_PROUD * 2), shade(color, colors.gardenShade), {
+    y: h.parlorHeight / 2,
+  })
+  builder.solid(new THREE.BoxGeometry(W + CORNICE.overhang * 2, CORNICE.height, CORNICE.depth), colors.cream, {
+    y: top - CORNICE.height / 2,
+    z: front + CORNICE.depth / 2 - CORNICE.overhang,
+  })
+  builder.solid(new THREE.BoxGeometry(W, ROOF_SNOW, D), styleConfig.snowColor, { y: top + ROOF_SNOW / 2 })
+
+  // 窗戶：每層三扇，一樓左邊那扇是大門
+  for (let floor = 0; floor < h.floors; floor++) {
+    const y = h.parlorHeight + floor * h.floorHeight + h.floorHeight / 2
+    for (const column of [-1, 0, 1]) {
+      if (floor === 0 && column === -1) continue
+      addWindow(builder, column * h.columnSpacing, y, h.windowWidth, h.windowHeight, front, isLit())
+    }
+  }
+  addWindow(builder, h.columnSpacing * GARDEN_WINDOW.x, h.parlorHeight / 2, GARDEN_WINDOW.width, GARDEN_WINDOW.height, front + GARDEN_PROUD, isLit())
+
+  // 大門、門楣、花圈
+  const doorBottom = h.parlorHeight
+  builder.solid(new THREE.BoxGeometry(DOOR.width, DOOR.height, DOOR.depth), doorColor, {
+    x: doorX,
+    y: doorBottom + DOOR.height / 2,
+    z: front + DOOR.depth / 2,
+  })
+  builder.solid(new THREE.BoxGeometry(PEDIMENT.width, PEDIMENT.height, PEDIMENT.depth), colors.cream, {
+    x: doorX,
+    y: doorBottom + DOOR.height + PEDIMENT.gap + PEDIMENT.height / 2,
+    z: front + PEDIMENT.depth / 2,
+  })
+  builder.solid(new THREE.TorusGeometry(WREATH.radius, WREATH.tube, WREATH.radialSegments, WREATH.tubularSegments), colors.garland, {
+    x: doorX,
+    y: doorBottom + WREATH.y,
+    z: front + WREATH.out,
+  })
+  builder.solid(new THREE.BoxGeometry(WREATH_BOW.width, WREATH_BOW.height, WREATH_BOW.depth), colors.red, {
+    x: doorX,
+    y: doorBottom + WREATH.y - WREATH.radius,
+    z: front + WREATH.out + WREATH.tube,
+  })
+  if (plaque) {
+    builder.sign(plaque, { width: PLAQUE.width, height: PLAQUE.height }, {
+      x: doorX,
+      y: doorBottom + DOOR.height + PLAQUE.lift,
+      z: front,
+    })
+  }
+
+  // 石階：最高一階貼著大門，越往外越低
+  const rise = h.parlorHeight / h.stoopSteps
+  const run = h.stoopRun / h.stoopSteps
+  for (let step = 1; step <= h.stoopSteps; step++) {
+    const height = step * rise
+    builder.solid(new THREE.BoxGeometry(h.stoopWidth, height, run), colors.stone, {
+      x: doorX,
+      y: height / 2,
+      z: front + (h.stoopSteps - step + 0.5) * run,
+    })
+  }
+
+  // 石階兩側的鐵欄杆：斜扶手、直欄杆、底部的柱子，扶手纏松枝和燈串
+  const low = { z: front + h.stoopRun - run / 2, y: rise + RAIL.height } // 最低一階上方
+  const high = { z: front + run / 2, y: h.parlorHeight + RAIL.height } // 最高一階上方
+  const length = Math.hypot(low.z - high.z, high.y - low.y)
+  const slope = Math.atan2(high.y - low.y, low.z - high.z)
+  const middle = { y: (low.y + high.y) / 2, z: (low.z + high.z) / 2 }
+  for (const side of [-1, 1]) {
+    const x = doorX + side * (h.stoopWidth / 2 + RAIL.out)
+    builder.solid(new THREE.BoxGeometry(RAIL.thickness, RAIL.thickness, length), colors.iron, { x, ...middle, rx: slope })
+    for (let i = 0; i < RAIL.balusters; i++) {
+      const t = (i + 0.5) / RAIL.balusters
+      const z = low.z + (high.z - low.z) * t
+      const railY = low.y + (high.y - low.y) * t
+      const stepTop = Math.ceil(h.stoopSteps - (z - front) / run) * rise
+      builder.solid(new THREE.BoxGeometry(RAIL.baluster, railY - stepTop, RAIL.baluster), colors.iron, {
+        x,
+        y: (railY + stepTop) / 2,
+        z,
+      })
+    }
+    builder.solid(new THREE.BoxGeometry(RAIL.newel, RAIL.height + RAIL.newelExtra, RAIL.newel), colors.iron, {
+      x,
+      y: (RAIL.height + RAIL.newelExtra) / 2,
+      z: front + h.stoopRun,
+    })
+    builder.solid(new THREE.CylinderGeometry(GARLAND.radius, GARLAND.radius, length, GARLAND.sides), colors.garland, {
+      x,
+      y: middle.y + GARLAND.lift,
+      z: middle.z,
+      rx: slope + Math.PI / 2,
+    })
+    addBulbString(builder, { x, y: low.y + BULB_LIFT, z: low.z }, { x, y: high.y + BULB_LIFT, z: high.z })
+  }
+
+  return [
+    { type: 'box', x: 0, z: 0, halfWidth: W / 2, halfDepth: D / 2 },
+    { type: 'box', x: doorX, z: front + h.stoopRun / 2, halfWidth: h.stoopWidth / 2 + RAIL.out, halfDepth: h.stoopRun / 2 },
+  ]
+}
+
+function addWindow(builder, x, y, width, height, front, lit) {
+  const colors = styleConfig.town
+  builder.solid(new THREE.BoxGeometry(width + LINTEL.extra, LINTEL.height, LINTEL.depth), colors.cream, {
+    x,
+    y: y + height / 2 + LINTEL.gap,
+    z: front + LINTEL.depth / 2,
+  })
+  builder.solid(new THREE.BoxGeometry(width + SILL.extra, SILL.height, SILL.depth), colors.cream, {
+    x,
+    y: y - height / 2 - SILL.height / 2,
+    z: front + SILL.depth / 2,
+  })
+  const glass = new THREE.PlaneGeometry(width, height)
+  const at = { x, y, z: front + GLASS_LIFT }
+  if (lit) builder.window(glass, at)
+  else builder.solid(glass, colors.darkGlass, at)
+}

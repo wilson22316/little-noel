@@ -1,9 +1,39 @@
 /* 全域樣式 */
+:root {
+  /* 介面配色與尺寸（參考風格實驗室：夜藍半透明、雪白字、暖金重點） */
+  --ui-glass: rgba(12, 20, 42, 0.72);
+  --ui-ink: #f1f3fa;
+  --ui-dim: #aab3cc;
+  --ui-gold: #ffc861;
+  --ui-gold-ink: #2a1a00;
+  --ui-border: rgba(255, 255, 255, 0.16);
+  --ui-edge: 14px; /* 介面離螢幕邊緣（另外加上瀏海的安全距離） */
+  --ui-gap: 8px;
+  --ui-bar-height: 40px; /* 頂部列的高度 */
+  --ui-fade: 0.8s;
+  --ui-page: #0c1426; /* 3D 畫面出來之前（或無法啟動時）的底色 */
+
+  /* 全島地圖（紙上地圖，顏色呼應場景） */
+  --map-sea: #9db8dc;
+  --map-outskirts: #dfe8d3; /* 外圈：樹林與小丘 */
+  --map-town: #f6f1e4; /* 市區 */
+  --map-road: #c9b79a;
+  --map-plaza: #e6dac3; /* 中央廣場（鋪石） */
+  --map-marker: #d8352b;
+  --map-player: #f5b82e;
+  --map-ink: #1f2a48; /* 地名、箭頭外框 */
+  --map-highlight: rgba(255, 200, 97, 0.85); /* 地名按鈕：滑過或選到 */
+
+  font: 15px/1.5 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  color: var(--ui-ink);
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  background: var(--ui-page);
 }
 
 /* 3D 畫布鋪滿整個畫面 */
@@ -13,10 +43,63 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none; /* 拖曳轉視角時，瀏覽器不要捲動或縮放 */
 }
 
 /* Vue 介面疊在 3D 畫布上面（沒設定位的元素也一樣） */
 #ui {
   position: relative;
   z-index: 1;
+}
+
+/* 兩個以上選項的切換鈕（日夜、視角等） */
+.segmented {
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--ui-glass);
+  border: 1px solid var(--ui-border);
+  backdrop-filter: blur(8px);
+}
+
+.segmented button,
+.ui-button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.segmented button {
+  color: var(--ui-dim);
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--ui-gold);
+  color: var(--ui-gold-ink);
+  font-weight: 700;
+}
+
+/* 單獨的按鈕 */
+.ui-button {
+  min-height: 40px;
+  padding: 0 16px;
+  color: var(--ui-ink);
+  background: var(--ui-glass);
+  border: 1px solid var(--ui-border);
+  backdrop-filter: blur(8px);
+}
+
+button:focus-visible,
+.ui-button:focus-visible {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: 2px;
 }
