@@ -1,6 +1,8 @@
 // 玩家角色的外觀：程式生成的圓頭小人（spec 8，參考風格實驗室），可以換裝成聖誕老人
 // 只管外觀和擺動手腳；移動、碰撞、鏡頭不依賴這裡，之後可以整個換成 Blender 的 .glb
-// 介面：createPlayerModel(outfit) → { object（腳底在原點、面向 +Z）, update(dt, { speed, runAmount }), dispose() }
+// 介面：createPlayerModel(outfit) → { object（腳底在原點、面向 +Z）, update(dt, { speed, runAmount, pose?, holding? }), dispose(),
+//   hipHeight, anchors: { hands, back } }
+// anchors：拿著的東西掛在這裡（階段 5：信、禮物抱在胸前，禮物袋背在背上），單位是公尺、跟著身體擺動
 import * as THREE from 'three'
 import { playerConfig } from '../../config/player.js'
 import { createMaterial, disposeMaterial } from '../materials.js'
@@ -87,6 +89,16 @@ export function createPlayerModel(outfitId = playerConfig.defaultOutfit) {
   const naturalHeight = s.legLength + headY + s.headRadius * (s.hatLift + s.hatScale) + s.pompomRadius
   scaled.scale.setScalar(playerConfig.height / naturalHeight)
 
+  // 拿東西的位置：抵銷縮放，掛上去的東西用公尺
+  const carry = playerConfig.carry
+  const anchors = { hands: new THREE.Group(), back: new THREE.Group() }
+  anchors.hands.position.set(0, carry.hands.y, carry.hands.z)
+  anchors.back.position.set(0, carry.back.y, carry.back.z)
+  for (const anchor of Object.values(anchors)) {
+    anchor.scale.setScalar(1 / scaled.scale.x)
+    body.add(anchor)
+  }
+
   let phase = 0 // 步伐的相位
   let swing = 0 // 目前的擺動幅度
   let time = 0
@@ -94,10 +106,10 @@ export function createPlayerModel(outfitId = playerConfig.defaultOutfit) {
   /**
    * 依移動速度擺動手腳
    * @param {number} dt 秒
-   * @param {{ speed: number, runAmount: number, pose?: string }} motion speed：公尺/秒；runAmount：0 走～1 跑；
-   *   pose：騎交通工具時的姿勢（'sit' 坐著、'stand' 站著握把手），沒給就是走路
+   * @param {{ speed: number, runAmount: number, pose?: string, holding?: boolean }} motion speed：公尺/秒；runAmount：0 走～1 跑；
+   *   pose：騎交通工具時的姿勢（'sit' 坐著、'stand' 站著握把手），沒給就是走路；holding：兩手抱著東西（手不擺動）
    */
-  function update(dt, { speed, runAmount, pose }) {
+  function update(dt, { speed, runAmount, pose, holding = false }) {
     const m = playerConfig.motion
     time += dt
     if (pose) {
@@ -118,8 +130,8 @@ export function createPlayerModel(outfitId = playerConfig.defaultOutfit) {
     const angle = Math.sin(phase) * swing
     legs[0].rotation.x = angle
     legs[1].rotation.x = -angle
-    arms[0].rotation.x = -angle
-    arms[1].rotation.x = angle
+    arms[0].rotation.x = holding ? -carry.arms : -angle
+    arms[1].rotation.x = holding ? -carry.arms : angle
 
     const bob = moving ? Math.abs(Math.cos(phase)) * m.bobHeight : Math.sin(time * m.idleBreathSpeed) * m.idleBreath
     body.position.y = s.legLength + bob / scaled.scale.y
@@ -128,6 +140,7 @@ export function createPlayerModel(outfitId = playerConfig.defaultOutfit) {
 
   /** 換外觀或重建前釋放資源 */
   function dispose() {
+    for (const anchor of Object.values(anchors)) anchor.clear() // 拿著的東西不是外觀的一部分：先拿下來（由拿的人釋放）
     root.traverse((child) => {
       if (!child.isMesh) return
       child.geometry.dispose()
@@ -142,6 +155,7 @@ export function createPlayerModel(outfitId = playerConfig.defaultOutfit) {
     dispose,
     /** 髖部離腳底多高（公尺）：坐上交通工具時，髖部對齊座位 */
     hipHeight: s.legLength * scaled.scale.y,
+    anchors,
   }
 }
 

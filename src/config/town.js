@@ -53,6 +53,9 @@ export const townConfig = {
       windowWidth: 1.1,
       windowHeight: 1.8,
       door: { width: 1.3, height: 2.4, depth: 0.15 }, // 大門（自己的家會自動開關）
+      // 屋頂的煙囪（階段 5 送禮物）：每棟都有，在自己家壁爐的正上方（interiors.js 的 home.fireplace）
+      // width 沿著正面、depth 沿著側牆；height 比屋頂高多少；inset 離右邊側牆多遠；cap 頂端凸出的邊；snow 頂端的積雪
+      chimney: { width: 0.9, depth: 1.2, height: 1.6, inset: 0.15, cap: 0.12, capHeight: 0.18, snow: 0.12 },
     },
     streetSign: { height: 3.4, width: 3.4, signHeight: 0.6 }, // 路口的路牌
   },

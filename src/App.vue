@@ -1,10 +1,13 @@
 <script setup>
 import { ref } from 'vue'
 import ControlsHint from './ui/ControlsHint.vue'
+import DeliveryHud from './ui/DeliveryHud.vue'
 import FadeOverlay from './ui/FadeOverlay.vue'
 import InteractButton from './ui/InteractButton.vue'
 import Joystick from './ui/Joystick.vue'
+import LetterDialog from './ui/LetterDialog.vue'
 import MapDialog from './ui/MapDialog.vue'
+import NoticeToast from './ui/NoticeToast.vue'
 import SettingsDialog from './ui/SettingsDialog.vue'
 import StartupError from './ui/StartupError.vue'
 import TopBar from './ui/TopBar.vue'
@@ -17,6 +20,8 @@ const panel = ref(null) // 打開的彈窗：'map'／'settings'／null
   <StartupError />
   <TopBar @open-settings="panel = 'settings'" />
   <ControlsHint />
+  <DeliveryHud />
+  <NoticeToast />
   <Joystick />
   <div class="corner bottom-right">
     <InteractButton />
@@ -25,6 +30,7 @@ const panel = ref(null) // 打開的彈窗：'map'／'settings'／null
   </div>
   <MapDialog :open="panel === 'map'" @close="panel = null" />
   <SettingsDialog :open="panel === 'settings'" @close="panel = null" />
+  <LetterDialog />
   <FadeOverlay />
 </template>
 

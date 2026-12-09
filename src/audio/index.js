@@ -1,11 +1,13 @@
-// 聲音（spec 10）：背景音樂（公共領域的聖誕歌，用程式演奏）和環境音（合成的風聲、爐火聲），全部用 Web Audio，不用音檔
+// 聲音（spec 10）：背景音樂（公共領域的聖誕歌，用程式演奏）、環境音（合成的風聲、爐火聲）和互動音效（階段 5），
+// 全部用 Web Audio，不用音檔
 // 和 world 一樣是純 JS，不 import Vue 或 Pinia；需要的 store 由 main.js 傳進來
-// （音量在 settings，玩家在不在屋裡在 world）
+// （音量在 settings，玩家在不在屋裡、要播的音效在 world）
 // - 瀏覽器規定要等使用者第一次點擊、觸控或按鍵才能出聲；iOS 還要在那個事件裡播一段無聲的音才會真的打開
 // - 分頁切到背景、或兩個音量都是 0 時暫停（AudioContext suspend，音樂停在原地）
 import { audioConfig } from '../config/audio.js'
 import { createAmbience } from './ambience.js'
 import { createMusic } from './music.js'
+import { createSfx } from './sfx.js'
 
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']
 const MS_PER_SECOND = 1000
@@ -25,7 +27,7 @@ export function createAudio({ stores }) {
 
   const volume = (value) => value ** audioConfig.volumeCurve
 
-  // 總音量 → 壓縮器（避免爆音）→ 喇叭；音樂、環境音各有自己的音量
+  // 總音量 → 壓縮器（避免爆音）→ 喇叭；音樂有自己的音量，環境音和互動音效共用音效音量
   function buildGraph(target) {
     const master = target.createGain()
     master.gain.value = audioConfig.master
@@ -36,7 +38,14 @@ export function createAudio({ stores }) {
     sfxBus.gain.value = 0
     musicBus.connect(master)
     sfxBus.connect(master)
-    return { master, musicBus, sfxBus, music: createMusic(target, musicBus), ambience: createAmbience(target, sfxBus) }
+    return {
+      master,
+      musicBus,
+      sfxBus,
+      music: createMusic(target, musicBus),
+      ambience: createAmbience(target, sfxBus),
+      sfx: createSfx(target, sfxBus),
+    }
   }
 
   function start() {
@@ -48,6 +57,7 @@ export function createAudio({ stores }) {
     // resume、suspend 要等一下才完成；完成時再對一次，中途又被切回來的那次才不會漏掉
     context.addEventListener('statechange', refresh)
     graph = buildGraph(context)
+    stores.world.sounds.splice(0) // 還沒出聲之前排的音效不補播
     tickTimer = setInterval(tick, audioConfig.tick * MS_PER_SECOND)
   }
 
@@ -101,9 +111,11 @@ export function createAudio({ stores }) {
 
   function tick() {
     sync()
+    const sounds = stores.world.sounds.length ? stores.world.sounds.splice(0) : [] // 暫停中也拿走（不補播）
     if (context.state !== 'running') return
     graph.music.update(context.currentTime, audioConfig.lookahead)
     graph.ambience.update(context.currentTime, audioConfig.lookahead)
+    for (const name of sounds) graph.sfx.play(name, context.currentTime)
   }
 
   for (const type of UNLOCK_EVENTS) window.addEventListener(type, onGesture, { capture: true, passive: true })
@@ -123,20 +135,28 @@ export function createAudio({ stores }) {
     graph.master.gain.setTargetAtTime(audioConfig.master, now, audioConfig.volumeSmoothing)
     graph.music.applyConfig(now)
     graph.ambience.applyConfig(now)
+    graph.sfx.applyConfig(now)
     clearInterval(tickTimer)
     tickTimer = setInterval(tick, audioConfig.tick * MS_PER_SECOND)
   }
 
   /**
    * 開發用：用 OfflineAudioContext 算出 seconds 秒的聲音（不會播出來），回傳音量確認不是無聲
-   * @param {object} [options] music、ambience：要不要算；place：環境音的地點（null 是屋外）
+   * @param {object} [options] music、ambience：要不要算；place：環境音的地點（null 是屋外）；sfx：一開始播哪個互動音效
    */
-  async function renderOffline(seconds, { music = true, ambience = true, place = null } = {}) {
+  async function renderOffline(seconds, { music = true, ambience = true, place = null, sfx = null } = {}) {
     const offline = new OfflineAudioContext(STEREO, Math.ceil(seconds * OFFLINE_SAMPLE_RATE), OFFLINE_SAMPLE_RATE)
     const g = buildGraph(offline)
     g.musicBus.gain.value = music ? volume(stores.settings.musicVolume) * audioConfig.music.level : 0
     g.sfxBus.gain.value = ambience ? volume(stores.settings.sfxVolume) : 0
     g.ambience.setPlace(place, 0)
+    if (sfx) {
+      // 音效自己接一個音量（照音效音量），不受 ambience 開關影響
+      const bus = offline.createGain()
+      bus.gain.value = volume(stores.settings.sfxVolume)
+      bus.connect(g.master)
+      createSfx(offline, bus).play(sfx, 0)
+    }
     for (let t = 0; t < seconds; t += audioConfig.tick) {
       g.music.update(t, audioConfig.lookahead)
       g.ambience.update(t, audioConfig.lookahead)

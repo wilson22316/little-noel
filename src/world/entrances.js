@@ -3,6 +3,7 @@
 // - 室內載入後，外殼的碰撞換成室內的牆和家具；玩家靠近時門自動打開
 // - 玩家在屋裡：隱藏外殼、顯示室內；出門後換回來
 // - 第三人稱鏡頭不能穿牆：在屋裡時不能退出房間，在屋外時不能退進已載入室內的建築
+// - 室內的互動點（階段 5：小狗小貓、聖誕樹、寫信桌…）：室內載入後加進互動提示，玩家在那棟屋裡才會出現
 import { cameraConfig } from '../config/camera.js'
 import { interiorConfig } from '../config/interiors.js'
 import { placeColliders } from './buildings/kit.js'
@@ -23,11 +24,16 @@ const EPSILON = 1e-6
  * - door：會開的門（door.js）；exterior：進屋時隱藏的外殼
  * - colliders：外殼的碰撞（世界座標）；bounds：外殼的範圍 { halfWidth, halfDepth, height }（鏡頭不能退進去）
  *
- * createInterior() 回傳（建築自己的座標）：
- * { object, colliders, floors, room: { minX, maxX, back, front, facade, floor, ceiling }, update?(dt, elapsed), dispose() }
- * room 是室內的空間：左右牆、後牆、前牆的內面，facade 是門口那面外牆，floor、ceiling 是地板和天花板的高度
+ * createInterior(context) 回傳（建築自己的座標）：
+ * { object, colliders, floors, room: { minX, maxX, back, front, facade, floor, ceiling }, anchors?, interactions?,
+ *   update?(dt, elapsed, { player }), dispose() }
+ * - room 是室內的空間：左右牆、後牆、前牆的內面，facade 是門口那面外牆，floor、ceiling 是地板和天花板的高度
+ * - anchors：室內的位置（{ x, y, z, ry? }，ry 是面向，同 rotation.y），例如從煙囪進屋站的地方 hearth
+ * - interactions：室內的互動點（同 interactions.js，x、z 是建築自己的座標，可以是 getter）
+ * - update 的 player：玩家在建築自己座標的位置 { x, z }
+ * - context：階段 5 的互動要用的東西（activities/activities.js 的 createActivityContext）
  */
-export function createEntrances({ scene, collision }) {
+export function createEntrances({ scene, collision, interactions, context }) {
   const modules = new Map() // 地點 → 室內模組的 Promise
   const entries = new Map() // 入口 → 狀態
   let inside = null // 玩家在哪個入口的屋裡
@@ -40,6 +46,10 @@ export function createEntrances({ scene, collision }) {
     return { x: dx * entry.cos - dz * entry.sin, z: dx * entry.sin + dz * entry.cos }
   }
 
+  // 建築自己的座標 → 世界座標
+  const worldX = (entry, x, z) => entry.entrance.at.x + x * entry.cos + z * entry.sin
+  const worldZ = (entry, x, z) => entry.entrance.at.z - x * entry.sin + z * entry.cos
+
   function add(entrance) {
     const entry = {
       entrance,
@@ -49,6 +59,7 @@ export function createEntrances({ scene, collision }) {
       loading: false,
       colliders: entrance.colliders, // 目前生效的碰撞：外殼，室內載入後換成室內的
       floors: [],
+      points: [], // 室內的互動點（世界座標，加在 interactions 裡）
       open: 0, // 門開的程度
     }
     const { x, z } = entrance.doorway
@@ -79,6 +90,7 @@ export function createEntrances({ scene, collision }) {
     unblock(entry)
     for (const c of entry.colliders) collision.remove(c)
     for (const f of entry.floors) collision.removeFloor(f)
+    for (const p of entry.points) interactions.remove(p)
     if (entry.interior) {
       scene.remove(entry.interior.object)
       entry.interior.dispose()
@@ -100,7 +112,7 @@ export function createEntrances({ scene, collision }) {
   function mountInterior(entry, module) {
     if (entries.get(entry.entrance) !== entry) return // 載入完成前區域已經重建（開發面板）
     const { at } = entry.entrance
-    const interior = module.createInterior()
+    const interior = module.createInterior(context)
     interior.object.position.set(at.x, 0, at.z)
     interior.object.rotation.y = at.ry
     interior.object.visible = false
@@ -110,6 +122,31 @@ export function createEntrances({ scene, collision }) {
     for (const c of entry.colliders) collision.add(c)
     entry.floors = placeColliders(interior.floors, at)
     for (const f of entry.floors) collision.addFloor(f)
+    // 室內的互動點：位置換成世界座標（每次讀都重算，會動的東西才跟得上），玩家在這棟屋裡才出現
+    entry.points = (interior.interactions ?? []).map((p) =>
+      interactions.add({
+        get kind() {
+          return p.kind
+        },
+        get target() {
+          return p.target
+        },
+        get name() {
+          return p.name
+        },
+        get x() {
+          return worldX(entry, p.x, p.z)
+        },
+        get z() {
+          return worldZ(entry, p.x, p.z)
+        },
+        get radius() {
+          return p.radius
+        },
+        enabled: () => inside === entry && (p.enabled?.() ?? true),
+        run: () => p.run(),
+      }),
+    )
     entry.interior = interior
   }
 
@@ -160,7 +197,7 @@ export function createEntrances({ scene, collision }) {
       if (nextShown) show(nextShown, true)
       shown = nextShown
     }
-    shown?.interior.update?.(dt, elapsed)
+    if (shown) shown.interior.update?.(dt, elapsed, { player: toLocal(shown, position.x, position.z) })
     return inside ? inside.entrance.place : null
   }
 
@@ -214,6 +251,23 @@ export function createEntrances({ scene, collision }) {
     return null
   }
 
+  /**
+   * 室內某個位置（anchors 的 name）的世界座標和面向（從煙囪進屋用）：室內還沒載入就先載入
+   * @returns {Promise<{ x: number, z: number, heading: number } | null>} heading 是方位角（弧度）；地點的區域還沒載入、沒有這個位置是 null
+   */
+  async function interiorSpot(place, name) {
+    const entry = [...entries.values()].find((e) => e.entrance.place === place)
+    if (!entry) return null
+    if (!entry.interior) {
+      if (!entry.loading) load(entry)
+      await modules.get(place) // 掛上室內（mountInterior）在同一個 Promise 先登記的 then 裡，會先做完
+    }
+    const spot = entries.get(entry.entrance) === entry ? entry.interior?.anchors?.[name] : null
+    if (!spot) return null
+    const ry = entry.entrance.at.ry + (spot.ry ?? 0)
+    return { x: worldX(entry, spot.x, spot.z), z: worldZ(entry, spot.x, spot.z), heading: Math.PI - ry } // 外觀的 rotation.y 換成方位角
+  }
+
   /** 駕駛交通工具時整棟擋住（true）、下車後拿掉（false） */
   function setBlocked(value) {
     if (value === blocked) return
@@ -234,7 +288,7 @@ export function createEntrances({ scene, collision }) {
     return false
   }
 
-  return { add, remove, update, limitCamera, doorFront, setBlocked, isInsideBuilding }
+  return { add, remove, update, limitCamera, doorFront, interiorSpot, setBlocked, isInsideBuilding }
 }
 
 function contains(box, point) {

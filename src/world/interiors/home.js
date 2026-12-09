@@ -1,12 +1,15 @@
 // 自己的家的室內（spec 7）：brownstone 一樓（石階上去那層）的客廳，有聖誕樹和火爐
-// 階段 5 的位置先留好（anchors）：火爐旁的小狗小貓、聖誕樹的吊飾、蠟燭、聖誕大餐；樹上先不掛吊飾、蠟燭先不點
+// 階段 5 的互動（spec 16，activities/home.js）：火爐旁的小狗小貓、聖誕樹的吊飾、蠟燭、聖誕大餐、送禮物的最後一份；
+// 從煙囪進屋（送禮物）站在火爐前面（anchors.hearth）
 import * as THREE from 'three'
+import { activityConfig } from '../../config/activities.js'
 import { interiorConfig } from '../../config/interiors.js'
 import { styleConfig } from '../../config/style.js'
 import { townConfig } from '../../config/town.js'
 import { worldConfig } from '../../config/world.js'
 import { brownstoneLayout } from '../buildings/brownstone.js'
 import { addBulbString, createBuilder, placeColliders } from '../buildings/kit.js'
+import { createHomeActivities } from '../activities/home.js'
 import { createRandom } from '../noise.js'
 import { addCandle, addGrid, addPendant, addRoom, addTable, addTree, createFire, createTwinkle, pick } from './parts.js'
 
@@ -27,8 +30,10 @@ const GLOW_LIFT = 0.01 // 爐火照亮地面的暖光（中心在石板前緣）
 const RUG_LIFT = 0.006 // 地毯浮在地板上面一點點
 const SOFA_ARM_HEIGHT = 0.65
 const CUSHION = { radius: 0.4, height: 0.1, sides: 16 } // 寵物墊（階段 5 的小狗小貓）
+const UP = new THREE.Vector3(0, 1, 0)
 
-export function createInterior() {
+/** @param {object} context 階段 5 的互動要用的東西（activities/activities.js 的 createActivityContext） */
+export function createInterior(context) {
   const house = townConfig.residential.house
   const c = interiorConfig.home
   const colors = styleConfig.interiors
@@ -168,13 +173,14 @@ export function createInterior() {
   }
   addPendant(builder, { x: c.lamp.x, z: c.lamp.z, top: c.height, drop: c.lamp.drop, radius: c.lamp.radius })
 
-  // 火爐兩側的寵物墊：階段 5 小狗小貓的位置
+  // 火爐兩側的寵物墊：小狗小貓待在上面（擋住玩家，才不會踩到）
   for (const spot of [c.reserved.dog, c.reserved.cat]) {
     builder.solid(new THREE.CylinderGeometry(CUSHION.radius, CUSHION.radius, CUSHION.height, CUSHION.sides), colors.home.cushion, {
       x: spot.x,
       y: CUSHION.height / 2,
       z: spot.z,
     })
+    colliders.push({ type: 'circle', x: spot.x, z: spot.z, r: activityConfig.home.pets.colliderRadius })
   }
   builder.end()
 
@@ -190,31 +196,41 @@ export function createInterior() {
   fire.glow.position.set(0, f.hearth.height + GLOW_LIFT, f.breastDepth + hearthDepth)
   fireplace.add(fire.object, fire.glow)
 
-  const group = new THREE.Group()
-  group.add(built.object, fireplace)
   const floorAt = (spot, lift = 0) => ({ x: spot.x, y: room.floor + lift, z: spot.z })
+  // 火爐自己的座標 → 室內的座標
+  const fireplacePoint = (x, y, z) => new THREE.Vector3(x, y, z).applyAxisAngle(UP, FIREPLACE_RY).add(new THREE.Vector3(fireplaceAt.x, room.floor, fireplaceAt.z))
+  // 階段 5 的位置（室內自己的座標）
+  const anchors = {
+    dog: floorAt(c.reserved.dog, CUSHION.height),
+    cat: floorAt(c.reserved.cat, CUSHION.height),
+    tree: { ...floorAt(c.tree), height: c.tree.height, radius: c.tree.radius }, // 吊飾掛在這棵樹上
+    mantelCandles, // 燭芯的位置
+    tableCandles,
+    dinner: floorAt(c.table, c.table.height), // 聖誕大餐放在餐桌上
+    hearth: { ...fireplacePoint(0, 0, f.breastDepth + hearthDepth + activityConfig.home.hearthOut), ry: FIREPLACE_RY }, // 從煙囪進屋：爐前石板外面、面向屋內
+    fire: fireplacePoint(0, f.hearth.height + LOGS.radius, surroundZ), // 爐火（煤灰從這裡噴出來）
+  }
+  const activities = createHomeActivities({ anchors, floorY: room.floor, context })
+
+  const group = new THREE.Group()
+  group.add(built.object, fireplace, activities.object)
 
   return {
     object: group,
     colliders,
     floors,
     room,
-    // 階段 5 要用的位置（室內自己的座標）
-    anchors: {
-      dog: floorAt(c.reserved.dog, CUSHION.height),
-      cat: floorAt(c.reserved.cat, CUSHION.height),
-      tree: { ...floorAt(c.tree), height: c.tree.height, radius: c.tree.radius }, // 吊飾掛在這棵樹上
-      mantelCandles, // 燭芯的位置
-      tableCandles,
-      dinner: floorAt(c.table, c.table.height), // 聖誕大餐放在餐桌上
-    },
-    update(_dt, elapsed) {
+    anchors,
+    interactions: activities.interactions,
+    update(dt, elapsed, options) {
       twinkle(elapsed)
       fire.update(elapsed)
+      activities.update(dt, elapsed, options)
     },
     dispose() {
       built.dispose()
       fire.dispose()
+      activities.dispose()
     },
   }
 }

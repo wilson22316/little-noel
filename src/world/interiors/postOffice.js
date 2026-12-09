@@ -1,7 +1,9 @@
 // 小精靈郵局 Elf Post Office 的室內（spec 7）：後牆整面分信格，櫃檯從左牆接到右牆，櫃檯後面是小精靈工作的地方（客人進不去）
 // 小精靈：蓋郵戳、分信、抱著包裹走來走去，客人這邊還有一個在矮桌上包禮物；右牆有鐵爐和爐火，右前角有小聖誕樹
-// 階段 5「寄信給聖誕老人」先把位置留好（anchors）：左牆的寫信桌、"Letters to Santa" 郵筒；這次不做互動
+// 階段 5 的互動（spec 16，activities/postOffice.js）：左牆的寫信桌寫信、投進 "Letters to Santa" 郵筒；
+// 找包禮物的小精靈換上聖誕老人裝、領禮物袋（小精靈會歡呼）
 import * as THREE from 'three'
+import { activityConfig } from '../../config/activities.js'
 import { characterConfig } from '../../config/characters.js'
 import { interiorConfig } from '../../config/interiors.js'
 import { styleConfig } from '../../config/style.js'
@@ -10,6 +12,7 @@ import { worldConfig } from '../../config/world.js'
 import { getPlace } from '../../data/places.js'
 import { addBulbString, createBuilder } from '../buildings/kit.js'
 import { postOfficeWindows } from '../buildings/postOffice.js'
+import { createPostOfficeActivities } from '../activities/postOffice.js'
 import { createElfModels } from '../characters/elfModel.js'
 import { createRandom } from '../noise.js'
 import { angleDifference } from '../player/playerController.js'
@@ -38,7 +41,8 @@ const SANTA_BOX = { slot: { width: 0.36, height: 0.05, depth: 0.04, y: 0.8 }, tr
 const GIFT = { size: 0.26, gap: 0.42, ribbon: 0.04 }
 const RIBBON_ROLL = { radius: 0.08, width: 0.06, sides: 12, x: 0.6 }
 
-export function createInterior() {
+/** @param {object} context 階段 5 的互動要用的東西（activities/activities.js 的 createActivityContext） */
+export function createInterior(context) {
   const s = townConfig.postOffice
   const c = interiorConfig.postOffice
   const colors = styleConfig.interiors
@@ -187,7 +191,7 @@ export function createInterior() {
   builder.end()
   colliders.push({ type: 'box', x: wb.x, z: wb.z, halfWidth: wb.width / 2, halfDepth: wb.depth / 2 })
 
-  // 階段 5：左牆的寫信桌（紙、墨水瓶、羽毛筆）和 "Letters to Santa" 郵筒（先不能互動）
+  // 階段 5：左牆的寫信桌（紙、墨水瓶、羽毛筆）和 "Letters to Santa" 郵筒
   const r = c.reserved
   const desk = r.letterDesk
   const deskX = room.minX + desk.width / 2
@@ -264,33 +268,41 @@ export function createInterior() {
   const elves = createElves(room.floor)
   colliders.push({ type: 'circle', x: c.elves.wrap.x, z: c.elves.wrap.z, r: c.elfCollider })
 
-  const group = new THREE.Group()
-  group.add(built.object, fire.object, fire.glow, elves.object)
   const floorAt = (spot, lift = 0) => ({ x: spot.x, y: room.floor + lift, z: spot.z })
+  // 階段 5 的位置（室內自己的座標）
+  const anchors = {
+    letterDesk: floorAt({ x: deskX, z: desk.z }, desk.height), // 寫信的地方（桌面中間）
+    santaMailbox: floorAt({ x: boxX + box.depth / 2, z: box.z }, slotY), // 郵筒的投信口
+    workbench: floorAt({ x: wb.x, z: wb.z }, wb.height), // 包禮物的矮桌（換裝、領禮物袋找這裡的小精靈）
+  }
+  const activities = createPostOfficeActivities({ anchors, floorY: room.floor, elves, context })
+
+  const group = new THREE.Group()
+  group.add(built.object, fire.object, fire.glow, elves.object, activities.object)
   return {
     object: group,
     colliders,
     floors,
     room,
-    // 階段 5 要用的位置（室內自己的座標）
-    anchors: {
-      letterDesk: floorAt({ x: deskX, z: desk.z }, desk.height), // 寫信的地方（桌面中間）
-      santaMailbox: floorAt({ x: boxX + box.depth / 2, z: box.z }, slotY), // 郵筒的投信口
-    },
-    update(dt, elapsed) {
+    anchors,
+    interactions: activities.interactions,
+    update(dt, elapsed, options) {
       twinkle(elapsed)
       fire.update(elapsed)
       elves.update(dt, elapsed)
+      activities.update(dt, elapsed, options)
     },
     dispose() {
       built.dispose()
       fire.dispose()
       elves.dispose()
+      activities.dispose()
     },
   }
 }
 
 // 四個小精靈和他們的工作動作（位置在 interiors.js，動作在 characters.js 的 elf.motion）
+// cheer(x, z)：包禮物的小精靈面向 (x, z) 跳起來、舉起雙手（階段 5：寄出信、換裝、領禮物袋；activities.js 的 postOffice.cheer）
 function createElves(floorY) {
   const c = interiorConfig.postOffice
   const e = c.elves
@@ -304,6 +316,7 @@ function createElves(floorY) {
   const stageY = floorY + c.stage
   const stoolY = stageY + c.stool.height
   const carrier = { x: e.carry.from, direction: 1, wait: 0, heading: FACING.right, walked: 0 }
+  const cheering = { time: 0, heading: FACING.door } // 歡呼還剩幾秒、面向哪裡
 
   function update(dt, elapsed) {
     // 蓋郵戳：右手舉起來、往下蓋
@@ -346,18 +359,41 @@ function createElves(floorY) {
       bob: walking ? Math.abs(Math.sin(stride)) * m.bob : 0,
       arms: [-m.carryRaise, -m.carryRaise],
     })
-    // 包禮物：兩手在桌上前後動
+    // 包禮物：兩手在桌上前後動；歡呼時面向玩家、跳起來、舉起雙手
     const wrap = elapsed * m.wrapSpeed
-    models.setPose(index.wrap, {
-      x: e.wrap.x,
-      y: floorY,
-      z: e.wrap.z,
-      heading: FACING.door,
-      arms: [-m.wrapRaise + Math.sin(wrap) * m.wrapWiggle, -m.wrapRaise - Math.sin(wrap) * m.wrapWiggle],
-    })
+    if (cheering.time > 0) {
+      const cheer = activityConfig.postOffice.cheer
+      cheering.time = Math.max(0, cheering.time - dt)
+      const played = cheer.seconds - cheering.time
+      models.setPose(index.wrap, {
+        x: e.wrap.x,
+        y: floorY,
+        z: e.wrap.z,
+        heading: cheering.heading,
+        bob: Math.abs(Math.sin(played * cheer.hopSpeed)) * cheer.hop,
+        arms: [-cheer.arms + Math.sin(wrap) * m.wrapWiggle, -cheer.arms - Math.sin(wrap) * m.wrapWiggle],
+      })
+    } else {
+      models.setPose(index.wrap, {
+        x: e.wrap.x,
+        y: floorY,
+        z: e.wrap.z,
+        heading: FACING.door,
+        arms: [-m.wrapRaise + Math.sin(wrap) * m.wrapWiggle, -m.wrapRaise - Math.sin(wrap) * m.wrapWiggle],
+      })
+    }
     models.commit()
   }
   update(0, 0)
 
-  return { object: models.object, update, dispose: models.dispose }
+  return {
+    object: models.object,
+    update,
+    /** 包禮物的小精靈面向 (x, z) 歡呼（方位角：門口 +Z 是 π，所以用 atan2(dx, -dz)） */
+    cheer(x, z) {
+      cheering.time = activityConfig.postOffice.cheer.seconds
+      cheering.heading = Math.atan2(x - e.wrap.x, -(z - e.wrap.z))
+    },
+    dispose: models.dispose,
+  }
 }

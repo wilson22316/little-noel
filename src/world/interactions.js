@@ -4,16 +4,21 @@
 //
 // 互動點：{ kind, target, name?, x, z, radius, run(), enabled?() }
 // - kind：做什麼（介面用 src/config/ui.js 的 interact.labels 換成按鈕文字，例如 board → 上車）
-// - target：對象的 id（交通工具、貓…）；name：對象的中文名稱（按鈕上顯示，可省略）
+// - target：對象的 id（交通工具、貓…）；name：對象的中文名稱（按鈕上顯示，可省略；省略時介面用 ui.js 的 targets 查）
 // - x、z、radius：玩家在這個圓裡才會出現（位置會變的東西直接改 x、z）；enabled() 回傳 false 時暫時不出現
+// - kind、target、name 可以是 getter（例如掛滿吊飾之後「掛吊飾」變成「取下吊飾」），變了就重新寫進 store
 export function createInteractions({ store }) {
   const points = new Set()
   let current = null
+  let published = null // 上次寫進 store 的 { kind, target, name }
 
   function publish(point) {
-    if (point === current) return
     current = point
-    store.interaction = point ? { kind: point.kind, target: point.target, name: point.name ?? null } : null
+    const name = point?.name ?? null
+    if (point && published && published.kind === point.kind && published.target === point.target && published.name === name) return
+    if (!point && !published) return
+    published = point ? { kind: point.kind, target: point.target, name } : null
+    store.interaction = published
   }
 
   return {

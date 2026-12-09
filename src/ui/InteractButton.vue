@@ -1,6 +1,7 @@
 <script setup>
 // 互動按鈕（spec 4.6）：world 寫入 stores.world.interaction 時出現，例如走到交通工具旁邊是「上車：復古小紅車」
 // 點按鈕（手機）或按 E（電腦）都會做這個互動：透過 stores.player.interact() 交給 world
+// 對象的名稱：world 給了 name 就用它，不然照 target 查 ui.js 的 interact.targets（world 不放介面文字）
 import { computed } from 'vue'
 import { uiConfig } from '../config/ui.js'
 import { usePlayerStore } from '../stores/player.js'
@@ -15,7 +16,8 @@ const label = computed(() => {
   const interaction = world.interaction
   if (!interaction) return ''
   const verb = uiConfig.interact.labels[interaction.kind] ?? interaction.kind
-  return interaction.name ? `${verb}：${interaction.name}` : verb
+  const name = interaction.name ?? uiConfig.interact.targets[interaction.target]
+  return name ? `${verb}：${name}` : verb
 })
 </script>
 

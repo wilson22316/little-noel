@@ -1,5 +1,6 @@
 // 開發用調整面板（只在 npm run dev 時載入）：自動列出 config 的數值，改了就即時套用
 import GUI from 'lil-gui'
+import { activityConfig } from '../config/activities.js'
 import { audioConfig } from '../config/audio.js'
 import { cameraConfig } from '../config/camera.js'
 import { characterConfig } from '../config/characters.js'
@@ -29,6 +30,7 @@ const groups = {
   外圈: outerConfig,
   交通工具: vehicleConfig,
   室內: interiorConfig,
+  活動: activityConfig,
   風格: styleConfig,
   日夜: timeConfig,
   繪製: renderConfig,

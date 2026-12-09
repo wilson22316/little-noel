@@ -1,5 +1,5 @@
 // 區域：住宅區 Brownstone Row（spec 2.2、2.3）
-// 沿第 2 圈外側排成弧形、面向中心，放射路兩側空出來；最靠近「自己的家」方位的那一棟就是自己的家
+// 沿第 2 圈外側排成弧形、面向中心，放射路兩側空出來；最靠近「自己的家」方位的那一棟就是自己的家（排法在 layout.js 的 brownstoneRow）
 // 自己的家可以進去（spec 7）：外殼另外合併（進屋時隱藏）、大門會開、石階可以走上去
 import * as THREE from 'three'
 import { styleConfig } from '../../config/style.js'
@@ -9,12 +9,9 @@ import { getPlace } from '../../data/places.js'
 import { addBrownstone, addStoop, addWreath, brownstoneLayout } from '../buildings/brownstone.js'
 import { createDoor } from '../buildings/door.js'
 import { createBuilder, createFrame, placeColliders } from '../buildings/kit.js'
-import { facingCenter } from '../layout.js'
+import { brownstoneRow, facingCenter, residentialRoads } from '../layout.js'
 import { createRandom } from '../noise.js'
 
-const RADIANS_TO_DEGREES = 180 / Math.PI
-const DEGREES_PER_TURN = 360
-const HALF_TURN = 180
 const LIGHTS_SEED_OFFSET = 1 // 窗戶亮燈的亂數和其他東西錯開
 const SIGN_POLE = { radius: 0.07, sides: 8, offset: 1.5, bearingShare: 0.7 } // 路牌：離路邊多遠、在空出來的角度的哪裡
 
@@ -22,17 +19,8 @@ export function createZone() {
   const r = townConfig.residential
   const house = r.house
   const colors = styleConfig.town
-  const front = worldConfig.ringRadius.middle
-  const step = ((house.width + r.gap) / front) * RADIANS_TO_DEGREES // 一棟佔幾度
-  const roads = worldConfig.radialRoads.bearings.filter((b) => b > r.from && b < r.to).sort((a, b) => a - b)
-  const bearings = houseBearings(r.from, r.to, roads, r.roadGap, step)
-
+  const roads = residentialRoads()
   const home = getPlace('home')
-  const offHome = (bearing) => Math.abs(((bearing - home.angle + DEGREES_PER_TURN + HALF_TURN) % DEGREES_PER_TURN) - HALF_TURN)
-  let homeIndex = 0
-  bearings.forEach((bearing, i) => {
-    if (offHome(bearing) < offHome(bearings[homeIndex])) homeIndex = i
-  })
 
   const random = createRandom(worldConfig.seed + LIGHTS_SEED_OFFSET)
   const builder = createBuilder()
@@ -41,9 +29,7 @@ export function createZone() {
   const floors = []
   let homeAt = null
   let homeShell = []
-  bearings.forEach((bearing, i) => {
-    const at = facingCenter(front, bearing, house.depth)
-    const isHome = i === homeIndex
+  brownstoneRow().forEach(({ at, home: isHome }, i) => {
     const shellBuilder = isHome ? homeBuilder : builder
     shellBuilder.begin(at)
     const shell = addBrownstone(shellBuilder, {
@@ -116,22 +102,4 @@ export function createZone() {
       door.dispose()
     },
   }
-}
-
-// from～to 被放射路切成幾段（路的兩側各空出 gap 度），每段放得下幾棟就放幾棟、置中排列
-function houseBearings(from, to, roads, gap, step) {
-  const segments = []
-  let start = from
-  for (const road of roads) {
-    segments.push([start, road - gap])
-    start = road + gap
-  }
-  segments.push([start, to])
-  const bearings = []
-  for (const [a, b] of segments) {
-    const count = Math.floor((b - a) / step)
-    const margin = (b - a - count * step) / 2
-    for (let i = 0; i < count; i++) bearings.push(a + margin + (i + 0.5) * step)
-  }
-  return bearings
 }

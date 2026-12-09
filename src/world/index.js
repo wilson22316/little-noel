@@ -2,6 +2,7 @@
 // 這裡是純 three.js，不 import Vue 或 Pinia；需要的 store 由 main.js 傳進來
 import * as THREE from 'three'
 import { cameraConfig } from '../config/camera.js'
+import { activityConfig } from '../config/activities.js'
 import { characterConfig } from '../config/characters.js'
 import { interiorConfig } from '../config/interiors.js'
 import { movementConfig } from '../config/movement.js'
@@ -15,6 +16,7 @@ import { townConfig } from '../config/town.js'
 import { vehicleConfig } from '../config/vehicles.js'
 import { worldConfig } from '../config/world.js'
 import { getPlace } from '../data/places.js'
+import { createActivities, createActivityContext } from './activities/activities.js'
 import { createCameraRig } from './cameraRig.js'
 import { createCollisionWorld } from './collision.js'
 import { createEntrances } from './entrances.js'
@@ -47,7 +49,7 @@ const NO_DRIVE = { throttle: 0, steer: 0 }
  * 建立 3D 世界
  * @param {object} options
  * @param {HTMLCanvasElement} options.canvas 畫在哪個 canvas
- * @param {{ world: object, settings: object, player: object }} options.stores main.js 傳進來的 Pinia store
+ * @param {{ world: object, settings: object, player: object, activities: object }} options.stores main.js 傳進來的 Pinia store
  */
 export function createWorld({ canvas, stores }) {
   let renderer
@@ -90,8 +92,12 @@ export function createWorld({ canvas, stores }) {
     for (const c of forestColliders) collision.add(c)
   }
 
+  // 互動提示（spec 4.6）：上車、下車，階段 5 的互動（spec 16：室內的寵物、吊飾、寫信…，雪橇在煙囪上方丟禮物）
+  const interactions = createInteractions({ store: stores.world })
+  const activityContext = createActivityContext(stores)
+
   // 小鎮：路燈一直都在；聖誕樹、商店、住宅等區域靠近才載入；可以進去的建築靠近門口才載入室內
-  const entrances = createEntrances({ scene, collision })
+  const entrances = createEntrances({ scene, collision, interactions, context: activityContext })
   const zones = createZoneLoader({ scene, collision, entrances })
   let streetLightColliders = []
   function rebuildTown() {
@@ -118,8 +124,6 @@ export function createWorld({ canvas, stores }) {
   let interactPending = false // 按了 E：下一格畫面再做（和互動按鈕一樣在 updatePlayer 處理）
   const input = createInput({ canvas, onToggleView: () => stores.player.toggleView(), onInteract: () => (interactPending = true) })
 
-  // 互動提示（spec 4.6）：上車、下車；階段 5 的互動也加在這裡
-  const interactions = createInteractions({ store: stores.world })
   // 交通工具（spec 4.5）：外觀靠近才載入；駕駛中玩家的位置跟著交通工具
   const vehicles = createVehicles({
     scene,
@@ -130,6 +134,8 @@ export function createWorld({ canvas, stores }) {
     loadNear: (x, z) => zones.loadNear(x, z),
   })
   let vehicleHeading = null // 上一格交通工具的方向（鏡頭跟著轉）
+  // 互動與遊戲化（roadmap 階段 5、spec 16）：拿著的東西、送禮物
+  const activities = createActivities({ scene, context: activityContext, player, enterChimney: () => enterChimney() })
 
   /**
    * 把玩家放到某個地點的落點：可以進去的建築（入口已經載入）落在大門正前方、面向大門，其他照 spawnPoint
@@ -231,6 +237,32 @@ export function createWorld({ canvas, stores }) {
     teleporting = false
   }
 
+  // 從自己家的煙囪進屋（送禮物，spec 16）：淡出 → 下雪橇（回到停放處）→ 等家裡載入 → 站到火爐前面 → 淡入
+  // 和傳送共用 teleporting：途中選了地點，進屋之後再去
+  async function enterChimney() {
+    if (teleporting) return
+    teleporting = true
+    await fadeTo(1)
+    vehicles.reset()
+    const home = spawnPoint(getPlace('home'))
+    await zones.loadNear(home.x, home.z)
+    const spot = await entrances.interiorSpot('home', 'hearth').catch((error) => {
+      console.error('自己的家載入失敗：', error)
+      return null
+    })
+    if (spot) {
+      player.placeAt(spot.x, spot.z, spot.heading)
+      // 第三人稱：鏡頭在屋裡看向火爐，看得到玩家從火爐出來（鏡頭在玩家背後會擠在火爐前）；第一人稱看向屋內
+      cameraRig.yaw = cameraRig.view === 'first' ? spot.heading : spot.heading + Math.PI
+      activities.arrivedByChimney()
+    } else {
+      placePlayerAt('home') // 載入失敗：站在大門前面
+    }
+    await fadeTo(0)
+    teleporting = false
+    if (queued) teleportTo(queued)
+  }
+
   // 一開始：等起點附近的區域和路人載入完才淡入（中央的聖誕樹、路人才不會晚出現）
   async function enterWorld() {
     placePlayerAt(worldConfig.spawn.place)
@@ -247,7 +279,7 @@ export function createWorld({ canvas, stores }) {
   const parts = [
     { configs: [worldConfig, styleConfig, outerConfig], apply: rebuildTerrain },
     { configs: [worldConfig, styleConfig, townConfig, outerConfig], apply: roads.build }, // 放射路在郵局、薑餅屋那段斷開（看建築的深度）；外圈的支路
-    { configs: [townConfig, worldConfig, styleConfig, interiorConfig, outerConfig], apply: rebuildTown },
+    { configs: [townConfig, worldConfig, styleConfig, interiorConfig, outerConfig, activityConfig], apply: rebuildTown }, // 室內的互動（階段 5）跟著室內重建
     { configs: [styleConfig], apply: () => (sky.applyStyle(), applySurfaceStyle()) },
     { configs: [timeConfig], apply: () => time.apply() },
     { configs: [cameraConfig], apply: applyCamera },
@@ -395,7 +427,9 @@ export function createWorld({ canvas, stores }) {
       if (cameraRig.view === 'first') player.heading = cameraRig.yaw // 第一人稱：身體面向視線
     }
     vehicleHeading = drive?.heading ?? null
-    interactions.update(player.position, locked ? null : vehicles.interaction)
+    // 互動：駕駛中只有「下車」；飛天雪橇在煙囪上方時換成「丟禮物進煙囪」「從煙囪進屋」（降落中什麼都沒有）
+    const sky = drive?.kind === 'sleigh' && vehicles.interaction ? activities.skyPoint(player.position) : null
+    interactions.update(player.position, locked ? null : (sky ?? vehicles.interaction))
     stores.world.driving = drive?.id ?? null
 
     // 進出室內（spec 7）：外殼和室內的顯示、燈光、下雪
@@ -413,8 +447,9 @@ export function createWorld({ canvas, stores }) {
       if (playerModel.object.parent !== scene) scene.add(playerModel.object) // 剛下車：從交通工具拿回來
       playerModel.object.position.copy(player.position)
       playerModel.object.rotation.y = Math.PI - player.heading // 外觀面向 +Z，換成方位角
-      playerModel.update(dt, { speed: player.speed, runAmount: player.runAmount })
+      playerModel.update(dt, { speed: player.speed, runAmount: player.runAmount, holding: activities.holding })
     }
+    activities.update(dt, elapsed, { playerModel }) // 拿著的東西掛到外觀上、送禮物的光柱
 
     // 第三人稱：往前走（開）時鏡頭慢慢轉到角色（交通工具）後方（拖曳中、橫走、往回走、倒車時不轉）
     const speed = drive ? Math.max(0, drive.speed) : player.speed
@@ -479,6 +514,8 @@ export function createWorld({ canvas, stores }) {
       cameraRig,
       vehicles,
       interactions,
+      activities,
+      enterChimney,
       placePlayerAt,
       render,
       getArrival: () => arrival, // 傳送動畫（載入後才有）

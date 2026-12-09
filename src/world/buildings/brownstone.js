@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { styleConfig } from '../../config/style.js'
 import { townConfig } from '../../config/town.js'
+import { brownstoneChimney } from '../layout.js'
 import { addBulbString, shade } from './kit.js'
 
 const ROUND_SEGMENTS = 2
@@ -25,15 +26,19 @@ const BULB_LIFT = 0.16 // 燈泡在欄杆上方多高
 const PLAQUE = { width: 2.4, height: 0.55, lift: 0.75 } // 自己的家的門牌（lift：在門上方多高）
 const DOORWAY_LIFT = 0.01 // 門打開時看到的門洞（浮在牆前面一點點）
 const RAIL_COLLIDER = 0.08 // 可以走上去的石階：兩側欄杆的碰撞寬度的一半
+const CHIMNEY_OPENING = 0.6 // 煙囪口（黑色）佔煙囪寬、深的比例
+const CHIMNEY_SOOT_LIFT = 0.01 // 煙囪口浮在積雪上面一點點
 
-/** 大門的位置（自己座標系）：x、門檻高度 y、外牆那一面 z；外觀的頂端高度 top */
+/** 大門的位置（自己座標系）：x、門檻高度 y、外牆那一面 z；外觀的頂端高度 top；煙囪口的高度 chimneyTop */
 export function brownstoneLayout() {
   const h = townConfig.residential.house
+  const top = h.parlorHeight + h.floors * h.floorHeight + CORNICE.top
   return {
     doorX: -h.columnSpacing,
     doorY: h.parlorHeight,
     front: h.depth / 2,
-    top: h.parlorHeight + h.floors * h.floorHeight + CORNICE.top,
+    top,
+    chimneyTop: top + h.chimney.height + h.chimney.snow,
   }
 }
 
@@ -65,6 +70,21 @@ export function addBrownstone(builder, { color, doorColor, isLit, plaque, door =
     z: front + CORNICE.depth / 2 - CORNICE.overhang,
   })
   builder.solid(new THREE.BoxGeometry(W, ROOF_SNOW, D), styleConfig.snowColor, { y: top + ROOF_SNOW / 2 })
+
+  // 屋頂的煙囪（階段 5 送禮物：聖誕老人從這裡進屋）：磚砌的煙囪、頂端凸出的邊、積雪、黑色的煙囪口
+  const ch = h.chimney
+  const spot = brownstoneChimney()
+  const capWidth = ch.width + ch.cap * 2
+  const capDepth = ch.depth + ch.cap * 2
+  builder.solid(new THREE.BoxGeometry(ch.width, ch.height, ch.depth), colors.chimney, { x: spot.x, y: top + ch.height / 2, z: spot.z })
+  builder.solid(new THREE.BoxGeometry(capWidth, ch.capHeight, capDepth), colors.cream, { x: spot.x, y: top + ch.height - ch.capHeight / 2, z: spot.z })
+  builder.solid(new THREE.BoxGeometry(capWidth, ch.snow, capDepth), styleConfig.snowColor, { x: spot.x, y: top + ch.height + ch.snow / 2, z: spot.z })
+  builder.solid(new THREE.PlaneGeometry(ch.width * CHIMNEY_OPENING, ch.depth * CHIMNEY_OPENING), styleConfig.interiors.soot, {
+    x: spot.x,
+    y: top + ch.height + ch.snow + CHIMNEY_SOOT_LIFT,
+    z: spot.z,
+    rx: -Math.PI / 2,
+  })
 
   // 窗戶：每層三扇，一樓左邊那扇是大門
   for (let floor = 0; floor < h.floors; floor++) {

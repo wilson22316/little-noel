@@ -20,7 +20,7 @@ function defaults() {
     outfit: playerConfig.defaultOutfit, // 角色外觀（player.js 的 outfits）
     teleportAnimation: teleportConfig.defaultAnimation, // 傳送動畫：full 完整版／short 短版／skip 跳過
     musicVolume: audioConfig.defaultMusicVolume, // 音樂音量（0～1）
-    sfxVolume: audioConfig.defaultSfxVolume, // 音效音量（0～1，目前是環境音）
+    sfxVolume: audioConfig.defaultSfxVolume, // 音效音量（0～1：環境音和階段 5 的互動音效）
   }
 }
 

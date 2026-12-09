@@ -50,6 +50,23 @@ export function pick(list, i) {
 }
 
 /**
+ * 小聖誕樹的樹葉在某個高度（從樹底算）的外輪廓半徑（燈串、階段 5 的吊飾貼著它）
+ * @param {{ height: number, radius: number }} t 樹的設定（interiors.js 的 tree）
+ * @returns {(y: number) => number}
+ */
+export function treeOutline(t) {
+  return (y) =>
+    Math.max(
+      0,
+      ...TREE_TIERS.map((tier) => {
+        const base = tier.base * t.height
+        const height = tier.height * t.height
+        return y < base || y > base + height ? 0 : tier.radius * t.radius * (1 - (y - base) / height)
+      }),
+    )
+}
+
+/**
  * 房間：四面牆（前牆有門洞和窗戶）、地板、天花板、線板
  * @param {object} spec
  * @param {number} spec.halfWidth 建築外牆的一半寬（牆往內長 wallThickness）
@@ -195,15 +212,7 @@ export function addTree(builder, t, random) {
   }
 
   // 燈串：由下往上繞圈，貼著樹葉的外輪廓
-  const outline = (y) =>
-    Math.max(
-      0,
-      ...TREE_TIERS.map((tier) => {
-        const base = tier.base * t.height
-        const height = tier.height * t.height
-        return y < base || y > base + height ? 0 : tier.radius * t.radius * (1 - (y - base) / height)
-      }),
-    )
+  const outline = treeOutline(t)
   for (let i = 0; i < t.bulbs; i++) {
     const f = i / (t.bulbs - 1)
     const y = (TREE_LIGHTS.from + f * (TREE_LIGHTS.to - TREE_LIGHTS.from)) * t.height

@@ -11,9 +11,62 @@ export const uiConfig = {
   hintSeconds: 12, // 操作提示顯示幾秒後淡出
 
   // 互動按鈕（spec 4.6）：kind → 按鈕上的動詞；按鈕文字是「動詞：對象」（例如「上車：復古小紅車」）
-  // 階段 5 加了新的互動（戳小貓、掛吊飾、寄信）就在這裡加 kind
+  // 對象：world 給了 name 就用它（交通工具），不然用 targets 查 target 的中文名稱；查不到就只顯示動詞
   interact: {
-    labels: { board: '上車', exit: '下車' },
+    labels: {
+      board: '上車',
+      exit: '下車',
+      // 階段 5（spec 16）
+      pet: '摸摸',
+      poke: '戳一戳',
+      hangOrnaments: '掛吊飾',
+      removeOrnaments: '取下吊飾',
+      lightCandles: '點蠟燭',
+      blowCandles: '吹熄蠟燭',
+      serveDinner: '擺上聖誕大餐',
+      clearDinner: '收拾聖誕大餐',
+      writeLetter: '寫信給聖誕老人',
+      postLetter: '投信',
+      dress: '換上聖誕老人裝',
+      takeSack: '領禮物袋',
+      dropGift: '丟禮物進煙囪',
+      chimney: '從煙囪進屋',
+      placeGift: '放禮物',
+    },
+    targets: {
+      dog: '小狗',
+      cat: '小貓',
+      tree: '聖誕樹',
+      mantel: '壁爐檯',
+      tableCandles: '餐桌',
+      mailbox: '聖誕老人郵筒',
+      homeChimney: '自己的家',
+    },
+  },
+  // 畫面中間偏上的短訊息（world 寫入 stores.world.notice）：{done} 這類的地方換成 params 的值
+  notices: {
+    letterSent: '信寄出去了！小精靈會把信交給聖誕老人',
+    dressed: '換上聖誕老人裝了！再找小精靈領禮物袋，就可以去送禮物',
+    sackTaken: '領到禮物袋了！坐中央廣場的飛天雪橇，飛到發光的煙囪上面丟禮物',
+    giftDelivered: '送到了！{done}／{total}',
+    homeNext: '鄰居都送完了！最後一份：從自己家的煙囪進屋',
+    homeArrived: '到家了！把禮物放在聖誕樹下',
+    deliveryComplete: '全部送完了！聖誕快樂！',
+  },
+  noticeSeconds: 4, // 短訊息顯示幾秒
+  // 寫信給聖誕老人（spec 16）：信的內容不存、不送出去
+  letter: {
+    maxLength: 400, // 最多幾個字
+    placeholder: '親愛的聖誕老人：',
+  },
+  // 送禮物的面板（spec 16）：進度和下一步的提示
+  delivery: {
+    hints: {
+      sleigh: '坐中央廣場的飛天雪橇，飛到發光的煙囪上面',
+      flying: '飛到發光的煙囪上面丟禮物',
+      home: '最後一份：飛到自己家上面，從煙囪進屋',
+      tree: '把禮物放在家裡的聖誕樹下',
+    },
   },
   volumeStep: 5, // 設定頁的音量滑桿一格是幾 %
 

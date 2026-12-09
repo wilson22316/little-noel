@@ -37,6 +37,7 @@ export const styleConfig = {
     red: '#d8352b',
     gold: '#f5b82e',
     cream: '#f2e4c6', // 窗框、簷口、窗台
+    chimney: '#8f4a3a', // 屋頂的煙囪（磚）
     door: '#6b3f2a',
     homeDoor: '#f5b82e', // 自己的家的大門（和鄰居不一樣）
     stone: '#c9b79a', // 石階、矮牆
@@ -219,6 +220,37 @@ export const styleConfig = {
       tableLegs: '#fbf7f0',
       sprinkles: ['#d8352b', '#4c9c66', '#f5b82e', '#5b88f0', '#ff80dc'],
     },
+  },
+
+  // 互動與遊戲化（階段 5，spec 16）：吊飾、大餐、毛線球、禮物、信、送禮的光柱
+  activities: {
+    ornaments: ['#d8352b', '#f5b82e', '#3d6fb8', '#f4f7fc', '#4c9c66'], // 聖誕樹的吊飾球（輪流）
+    ornamentCap: '#d9a441', // 吊飾頂端的金屬蓋
+    yarn: '#d8352b', // 毛線球
+    yarnStrand: '#f07a6a', // 纏在球上的毛線
+    dinner: {
+      platter: '#f4f7fc', // 盤子
+      turkey: '#c27f3a', // 烤火雞
+      bone: '#f2e4c6', // 雞腿骨的紙套
+      pudding: '#5a3424', // 聖誕布丁
+      icing: '#fbf7f0',
+      holly: '#2a7a45', // 冬青葉
+      berry: '#d8352b',
+      drink: '#b82a22', // 杯子裡的飲料
+      glass: '#e8eef6',
+      cookie: '#c98d55',
+    },
+    gift: { box: '#3d6fb8', ribbon: '#f5b82e' }, // 手上拿的、放在樹下的禮物
+    dropGifts: [
+      { box: '#d8352b', ribbon: '#f5b82e' },
+      { box: '#4c9c66', ribbon: '#f4f7fc' },
+      { box: '#f5b82e', ribbon: '#d8352b' },
+      { box: '#3d6fb8', ribbon: '#f4f7fc' },
+    ], // 丟進煙囪的禮物（輪流）
+    envelope: '#f4f7fc', // 給聖誕老人的信
+    seal: '#b82a22', // 封蠟
+    beacon: '#ffd46b', // 煙囪上方的光柱
+    soot: ['#3a3640', '#6b6570', '#f4f7fc'], // 從煙囪下來時噴出的煤灰和雪
   },
 
   // 雪花

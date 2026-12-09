@@ -2,6 +2,7 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
+import { persistActivities, useActivitiesStore } from './stores/activities.js'
 import { usePlayerStore } from './stores/player.js'
 import { createAudio } from './audio/index.js'
 import { persistSettings, useSettingsStore } from './stores/settings.js'
@@ -14,12 +15,14 @@ createApp(App).use(pinia).mount('#ui')
 
 const settings = useSettingsStore(pinia)
 persistSettings(settings)
+const activities = useActivitiesStore(pinia)
+persistActivities(activities)
 
 // world 和 audio 不能 import Vue 或 Pinia，所以由這裡把 store 交給它們
 const worldStore = useWorldStore(pinia)
 const world = createWorld({
   canvas: document.querySelector('#world'),
-  stores: { world: worldStore, settings, player: usePlayerStore(pinia) },
+  stores: { world: worldStore, settings, player: usePlayerStore(pinia), activities },
 })
 const audio = createAudio({ stores: { world: worldStore, settings } }) // 第一次點擊或觸控之後才會出聲
 

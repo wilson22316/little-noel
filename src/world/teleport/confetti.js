@@ -4,8 +4,13 @@ import * as THREE from 'three'
 import { teleportConfig } from '../../config/teleport.js'
 import { createMaterial, disposeMaterial } from '../materials.js'
 
-export function createConfetti() {
+/**
+ * @param {object} [options]
+ * @param {string[]} [options.colors] 紙片的顏色（預設是傳送的彩紙；階段 5 從煙囪進屋時是煤灰）
+ */
+export function createConfetti({ colors } = {}) {
   const c = teleportConfig.confetti
+  const pieceColors = colors ?? c.colors
   const geometry = new THREE.PlaneGeometry(c.size.width, c.size.height)
   const material = createMaterial({ side: THREE.DoubleSide })
   const mesh = new THREE.InstancedMesh(geometry, material, c.count)
@@ -15,7 +20,7 @@ export function createConfetti() {
   const color = new THREE.Color()
   const snowCount = Math.round(c.count * c.snowShare)
   const pieces = Array.from({ length: c.count }, (_, i) => {
-    color.set(i < snowCount ? c.snowColor : c.colors[i % c.colors.length])
+    color.set(i < snowCount ? c.snowColor : pieceColors[i % pieceColors.length])
     mesh.setColorAt(i, color)
     return { position: new THREE.Vector3(), velocity: new THREE.Vector3(), axis: new THREE.Vector3(), angle: 0 }
   })

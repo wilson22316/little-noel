@@ -1,4 +1,4 @@
-// 程式生成的角色（roadmap 階段 3）：雪橇上的聖誕老人、郵局裡工作的小精靈、路上散步的路人
+// 程式生成的角色（roadmap 階段 3）：雪橇上的聖誕老人、郵局裡工作的小精靈、路上散步的路人；階段 5 加了自己家的小狗小貓
 // 外觀都是和玩家一樣的圓頭小人（spec 8）；之後可以整個換成 Blender 模型，走路和動作的邏輯不依賴這裡的外觀數值
 export const characterConfig = {
   // 坐在雪橇上的聖誕老人（公尺；原點在座位上、面向 +Z）
@@ -91,6 +91,70 @@ export const characterConfig = {
       carryRaise: 1.2, // 抱著包裹的手往前舉多高
       pause: 1.2, // 走到一端停多久（秒）
       turnSpeed: 5, // 轉身速度（弧度/秒）
+    },
+  },
+
+  // 自己家火爐旁的小狗小貓（階段 5）：程式生成的四腳動物（公尺；原點在腳底中間、面向 +Z），之後可以換成 Blender 模型
+  // 身體的零件從身體中心算，頭的零件從頭的中心算；body.length 是整隻身體（膠囊）的長度；leg.top：腿的支點在身體中心下面多少
+  // 姿勢 poses：bodyY 身體中心離地多高、pitch 身體前後傾（負的是前面抬高）、front／rear 前後腳往前擺的角度（負的是往前）、
+  // head 頭往下低的角度、tail 尾巴往上翹的角度（弧度）；睡覺、被摸、玩毛線球的行為在 activities.js
+  dog: {
+    segments: 12,
+    body: { radius: 0.15, length: 0.5, chest: 0.12 }, // chest：胸口淺色那塊的半徑
+    leg: { radius: 0.05, length: 0.24, top: -0.06, front: 0.17, rear: -0.16, spread: 0.085 },
+    neck: { y: 0.1, z: 0.24 }, // 頭的支點（從身體中心算）
+    head: { radius: 0.13, y: 0.08, z: 0.06 }, // 頭的中心（從支點算）
+    snout: { radius: 0.06, length: 0.13, y: -0.035, z: 0.1 }, // 嘴巴（橢球）
+    nose: 0.027,
+    eyes: { radius: 0.022, spread: 0.055, y: 0.035, z: 0.112 },
+    ears: { type: 'floppy', width: 0.05, length: 0.1, depth: 0.025, x: 0.11, y: 0.01, z: -0.01, tilt: 0.35 }, // 垂下來的耳朵
+    tail: { radius: 0.035, length: 0.2, y: 0.07, z: -0.24 },
+    collar: { radius: 0.095, tube: 0.022, tag: 0.025 }, // 紅項圈和金色名牌
+    colors: { fur: '#c98d55', light: '#f2e4c6', ears: '#8a5a3c', nose: '#2b2036', eyes: '#1d1a26', collar: '#d8352b', tag: '#f5b82e' },
+    poses: {
+      stand: { bodyY: 0.3, pitch: 0, front: 0, rear: 0, head: 0, tail: 0.8 },
+      sit: { bodyY: 0.22, pitch: -0.55, front: 0.55, rear: -1.0, head: 0.45, tail: -0.25 },
+      lie: { bodyY: 0.14, pitch: 0, front: -1.45, rear: 1.45, head: 0.2, tail: -0.1 },
+    },
+    motion: {
+      stride: 0.22, // 走一步多遠（決定腳擺動的快慢）
+      swing: 0.55, // 走路時腳擺動的角度
+      wag: { speed: 14, angle: 0.7 }, // 搖尾巴
+      sway: { speed: 1.2, angle: 0.1 }, // 尾巴平常慢慢擺
+      breath: { speed: 2.4, sleep: 1.2, amount: 0.035 }, // 呼吸：醒著、睡著的速度，身體起伏的比例
+      sleepHead: 0.3, // 睡覺時頭再低多少
+      blend: 5, // 換姿勢的速度（每秒）
+      paw: 1.3, // 前腳往前撥的角度
+      eyeClosed: 0.15, // 閉眼時眼睛剩多高（比例）
+    },
+  },
+  cat: {
+    segments: 12,
+    body: { radius: 0.095, length: 0.42, chest: 0.075 },
+    leg: { radius: 0.032, length: 0.17, top: -0.04, front: 0.12, rear: -0.12, spread: 0.05 },
+    neck: { y: 0.07, z: 0.17 },
+    head: { radius: 0.095, y: 0.06, z: 0.04 },
+    snout: { radius: 0.035, length: 0.05, y: -0.03, z: 0.075 },
+    nose: 0.014,
+    eyes: { radius: 0.016, spread: 0.04, y: 0.02, z: 0.083 },
+    ears: { type: 'pointy', radius: 0.035, length: 0.075, x: 0.055, y: 0.07, z: -0.005, tilt: 0.35 }, // 尖耳朵
+    tail: { radius: 0.022, length: 0.34, y: 0.04, z: -0.19 },
+    colors: { fur: '#e8944a', light: '#fbf1e2', ears: '#f0a898', nose: '#e8887a', eyes: '#2a3324' },
+    poses: {
+      stand: { bodyY: 0.21, pitch: 0, front: 0, rear: 0, head: 0, tail: 1.0 },
+      sit: { bodyY: 0.13, pitch: -0.6, front: 0.6, rear: -1.05, head: 0.55, tail: -0.2 },
+      lie: { bodyY: 0.085, pitch: 0, front: -1.5, rear: 1.5, head: 0.08, tail: -0.12 },
+    },
+    motion: {
+      stride: 0.16,
+      swing: 0.6,
+      wag: { speed: 9, angle: 0.5 },
+      sway: { speed: 1.1, angle: 0.3 },
+      breath: { speed: 2.2, sleep: 1.1, amount: 0.04 },
+      sleepHead: 0.3,
+      blend: 6,
+      paw: 1.4,
+      eyeClosed: 0.15,
     },
   },
 
