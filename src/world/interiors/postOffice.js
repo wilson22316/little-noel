@@ -73,7 +73,7 @@ export function createInterior() {
   builder.solid(new THREE.BoxGeometry(gridWidth, gridHeight, p.board), pc.pigeonholes, {
     x: gridX,
     y: p.bottom + gridHeight / 2,
-    z: room.back + p.board / 2,
+    z: room.back + interiorConfig.trim.proud + p.board / 2, // 擺在牆上腰線的前面：和腰線同一個平面會閃爍
   })
   for (let i = 0; i <= p.columns; i++) {
     builder.solid(new THREE.BoxGeometry(p.board, gridHeight, p.depth), pc.pigeonholes, { x: p.from + i * cellWidth, y: p.bottom + gridHeight / 2, z: gridZ })
@@ -233,7 +233,7 @@ export function createInterior() {
     y: slotY,
   })
   builder.end()
-  builder.sign('Letters to Santa', { width: SANTA_BOX.sign.width, height: SANTA_BOX.sign.height }, {
+  builder.sign(getPlace('post-office').signs.santaMailbox, { width: SANTA_BOX.sign.width, height: SANTA_BOX.sign.height }, {
     x: boxX,
     y: box.height + SANTA_BOX.trim + SANTA_BOX.sign.lift + SANTA_BOX.sign.height / 2,
     z: box.z,

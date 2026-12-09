@@ -28,7 +28,7 @@ export const teleportConfig = {
   bounce: { height: 0.55, seconds: 0.36, squash: 0.3, secondSquash: 0.15, damping: 9, wobble: 26 },
   settleSeconds: 0.12, // 彈完停一下才開始抖
   // 袋子抖動（裡面的玩家在動）：時間、搖晃角度與頻率、鼓起的程度
-  shake: { seconds: { full: 0.7, short: 0.4 }, angle: 0.12, frequency: 7, pulse: 0.06 },
+  shake: { seconds: { full: 0.7, short: 0.4 }, angle: 0.12, frequency: 7, pulse: 0.06, cross: { frequency: 1.5, amount: 0.5 } }, // cross：前後也晃，頻率、幅度是左右的幾倍
   // 玩家跳出來
   pop: {
     openSeconds: 0.22, // 袋口打開要多久
@@ -99,7 +99,7 @@ export const teleportConfig = {
     runner: { radius: 0.06, curl: 0.4 }, // 金色滑板：粗細、前端捲起來的大小
     cargo: { z: -1.1, y: 0.44 }, // 禮物袋放在哪裡（袋底，y 從雪橇身底部算）
     seat: { z: 0.1 }, // 聖誕老人坐在座位的哪裡（前後）
-    reindeer: { count: 2, spacing: 1.1, ahead: 1.6, length: 1.5, bob: 0.18, bobSpeed: 7 }, // 馴鹿：並排幾隻、左右間距、離雪橇多遠、身長、上下奔跑的幅度與速度
+    reindeer: { count: 2, spacing: 1.1, ahead: 1.6, length: 1.5, bob: 0.18, bobSpeed: 7, pitch: 0.12, phaseStep: 1.7 }, // 馴鹿：並排幾隻、左右間距、離雪橇多遠、身長、上下奔跑的幅度與速度、奔跑時前後點頭（弧度）、每隻的節奏錯開（弧度）
     colors: {
       body: '#d8352b',
       trim: '#f5b82e',

@@ -61,7 +61,7 @@ export function createCrowd({ rig, pieces, count, castShadow = true }) {
    * @param {number} pose.scale 模型單位換成公尺的倍數
    * @param {number} [pose.bob] 身體上下彈（模型單位）
    * @param {number} [pose.lean] 身體前傾（弧度）
-   * @param {number} [pose.legSwing] 腿擺動的角度（左腿往前為正，右腿相反）
+   * @param {number} [pose.legSwing] 腿擺動的角度（左腿往後為正，右腿相反）
    * @param {number[]} [pose.arms] 左右手繞肩膀前後轉的角度（負的是往前舉）
    * @param {boolean} [pose.hidden] 不畫這個人
    */

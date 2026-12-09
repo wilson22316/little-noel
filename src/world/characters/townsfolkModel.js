@@ -5,11 +5,11 @@
 //   looks[i]：{ coat, hat, accent, legs, skin, height（公尺） }
 //   pose：{ x, y, z, heading（弧度）, bob（公尺）, legSwing, arms: [左, 右] }（見 crowd.js）
 import * as THREE from 'three'
+import { characterConfig } from '../../config/characters.js'
 import { playerConfig } from '../../config/player.js'
 import { createCrowd } from './crowd.js'
 
 const HALF = 0.5
-const EYE_COLOR = '#2a2228' // 眼睛（會再乘上膚色，所以不是全黑）
 const HEAD_ROWS = 0.75 // 頭的球體上下分段數（佔繞一圈分段數的比例，同 playerModel.js）
 
 export function createTownsfolkModel(looks) {
@@ -47,7 +47,7 @@ export function createTownsfolkModel(looks) {
           { geometry: new THREE.SphereGeometry(s.headRadius, seg, seg * HEAD_ROWS), at: { y: headY } },
           ...[-1, 1].map((side) => ({
             geometry: sphere(s.eyeRadius),
-            color: EYE_COLOR,
+            color: characterConfig.townsfolk.colors.eyes,
             at: { x: side * s.eyeSpread, y: headY + s.eyeLift, z: s.headRadius * s.eyeDepth },
           })),
         ],

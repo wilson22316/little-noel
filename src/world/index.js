@@ -199,6 +199,8 @@ export function createWorld({ canvas, stores }) {
       target = queued
       if (target) continue
       await ready
+      target = queued // 等傳送動畫載入時又選了別的地點
+      if (target) continue
       const show = ready && arrival ? arrival.start({ mode, firstPerson: cameraRig.view === 'first', spot }) : null
       await fadeTo(0)
       await show
@@ -228,7 +230,7 @@ export function createWorld({ canvas, stores }) {
     { configs: [timeConfig], apply: () => time.apply() },
     { configs: [cameraConfig], apply: applyCamera },
     { configs: [playerConfig], apply: rebuildPlayerModel },
-    { configs: [characterConfig], apply: buildTownsfolk },
+    { configs: [characterConfig, playerConfig, worldConfig], apply: buildTownsfolk }, // 路人用玩家的比例、世界的種子和環狀路
     { configs: [worldConfig, styleConfig], apply: snow.build },
     { configs: [renderConfig], apply: applyQuality }, // 要在雪之後：雪量看畫質
   ]
@@ -330,8 +332,8 @@ export function createWorld({ canvas, stores }) {
 
   let indoors = null // 玩家在哪個地點的屋裡（places.js 的 id），屋外是 null
   function updatePlayer(dt, elapsed) {
-    // 傳送動畫播放中不能動：拖曳、縮放照樣讀出來但丟掉，才不會累積到播完
-    const locked = arrival?.locked ?? false
+    // 傳送動畫播放中、傳送途中全黑時不能動（才不會離開動畫的落點）：拖曳、縮放照樣讀出來但丟掉，才不會累積到播完
+    const locked = (arrival?.locked ?? false) || (teleporting && stores.world.fade === 1)
     const look = input.takeLook()
     const zoom = input.takeZoom()
     if (!locked) {

@@ -1,6 +1,6 @@
 // 小精靈郵局 Elf Post Office 的外觀：寶藍色外牆、奶油色線板、積雪的人字屋頂，屋脊上有鐘樓（鐘面夜晚會亮）
 // 正面：雙開門上方有半圓氣窗、招牌，山牆上有紅色封蠟的信封徽章，門口兩盞壁燈、山牆燈串
-// 門口的郵筒和包裹堆在 addPostOfficeYard()（進屋後從窗戶、門口還看得到，所以和外殼分開）
+// 門口的郵筒和包裹堆在 addPostOfficeYard()（進屋後從門口還看得到，所以和外殼分開）
 // 室內在 src/world/interiors/postOffice.js；之後可整個換成 Blender 模型（roadmap 階段 6）
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'

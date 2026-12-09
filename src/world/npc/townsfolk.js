@@ -16,6 +16,7 @@ const QUARTER = Math.PI / 2
 const DEGREES_TO_RADIANS = Math.PI / 180
 const HALF = 0.5
 const GOLDEN = 0.618033988749895 // 起點的方位每個人差黃金比例圈：只出現前幾個人（畫質低）時也平均分散在圈上
+const ON_LANE = 0.01 // 離自己車道中心幾公尺以內算已經走在車道上（不是正在換車道）
 
 // 從 from 往 dir 方向（1 順時針、-1 逆時針）走到 to 要轉多少弧度（0～2π）
 function arc(from, to, dir) {
@@ -100,13 +101,21 @@ export function createTownsfolk({ heightAt, collision }) {
     person.y = heightAt(person.x, person.z)
   }
 
-  // 同一條車道上，前面 followGap 以內有人
+  function onLane(person) {
+    return Math.abs(person.road.lane(person.dir) - person.radius) < ON_LANE
+  }
+
+  // 前面 followGap 以內有人要等：同一條車道、同方向的人（排隊）；
+  // 或迎面來、掉頭後正在換車道、還沒離開這條車道的人（等它過去，不迎面穿過）。
+  // 自己正在換車道時不等迎面的人，才不會兩個人互相等
   function crowdedAhead(person) {
     for (let i = 0; i < count; i++) {
       const other = people[i]
-      if (other === person || other.road !== person.road || other.dir !== person.dir) continue
+      if (other === person || other.road !== person.road) continue
       const gap = arc(person.angle, other.angle, person.dir) // 剛好同一點時兩個都不算在前面，才不會互相等
-      if (gap > 0 && gap * person.radius < t.followGap) return true
+      if (gap === 0 || gap * person.radius >= t.followGap) continue
+      if (other.dir === person.dir) return true
+      if (onLane(person) && !onLane(other) && Math.abs(other.radius - person.radius) < t.followGap) return true
     }
     return false
   }
@@ -179,9 +188,9 @@ export function createTownsfolk({ heightAt, collision }) {
       y: person.y,
       z: person.z,
       heading: person.heading,
-      bob: Math.abs(Math.sin(phase)) * m.bob * person.stride,
+      bob: Math.abs(Math.cos(phase)) * m.bob * person.stride, // 兩腳併攏時最高（同 playerModel.js）
       legSwing,
-      arms: [legSwing * m.armSwing, -legSwing * m.armSwing], // 手和同一邊的腳反方向擺
+      arms: [-legSwing * m.armSwing, legSwing * m.armSwing], // 手和同一邊的腳反方向擺
     })
   }
 

@@ -17,7 +17,6 @@ import { createSleighModel } from './sleighModel.js'
 const HALF = 0.5
 const TAU = Math.PI * 2
 const PARABOLA_PEAK = 4 // 4u(1-u) 在 u = 0.5 時是 1：拋物線的高度乘上這個
-const SHAKE_CROSS = { frequency: 1.5, amount: 0.5 } // 袋子抖動時前後也晃：頻率、幅度是左右的幾倍
 const UP = new THREE.Vector3(0, 1, 0)
 
 /**
@@ -171,9 +170,10 @@ export function createArrival({ scene, camera, heightAt }) {
     o.rotation.z = 0
 
     if (k < T.drop) {
-      // 還放在雪橇上（短版：還沒出現）
-      o.visible = s.sleigh !== null
+      // 還放在雪橇上（短版：在落點上方等著掉下來，只有第一人稱在袋子裡時畫出來）
+      o.visible = s.sleigh !== null || s.firstPerson
       if (s.sleigh) o.position.copy(s.sleigh.cargo).applyMatrix4(s.sleigh.object.matrixWorld)
+      else o.position.copy(s.dropFrom)
       o.scale.setScalar(s.startScale)
       o.updateMatrixWorld()
       return
@@ -211,7 +211,7 @@ export function createArrival({ scene, camera, heightAt }) {
       const ramp = time / (T.pop - T.shake)
       const phase = TAU * t.shake.frequency * time
       o.rotation.z = Math.sin(phase) * t.shake.angle * ramp
-      o.rotation.x = Math.sin(phase * SHAKE_CROSS.frequency) * t.shake.angle * SHAKE_CROSS.amount * ramp
+      o.rotation.x = Math.sin(phase * t.shake.cross.frequency) * t.shake.angle * t.shake.cross.amount * ramp
       bulge = Math.abs(Math.sin(phase)) * t.shake.pulse * ramp
     }
 
@@ -240,8 +240,10 @@ export function createArrival({ scene, camera, heightAt }) {
       return
     }
     hopPoint(s, (k - T.hop) / teleportConfig.pop.hopSeconds, playerObject.position)
-    // 第一人稱不畫自己；第三人稱短版用平常的鏡頭，途中切成第一人稱時也不畫
-    playerObject.visible = !s.firstPerson && (s.full || !firstPerson)
+    // 第一人稱不畫自己。途中切成第一人稱：短版（用平常的鏡頭）馬上不畫；
+    // 完整版等鏡頭開始接回平常的位置（blend）才不畫，鏡頭才不會穿過自己的身體
+    const switchedToFirst = firstPerson && (!s.full || k >= T.blend)
+    playerObject.visible = !s.firstPerson && !switchedToFirst
   }
 
   function hopPoint(s, u, out) {

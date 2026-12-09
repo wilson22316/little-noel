@@ -45,8 +45,6 @@ const SEAT = { from: -0.3, to: 0.42, height: 0.12, inset: 0.08 } // 座墊（z �
 const LANTERN = { size: 0.16, height: 0.22, post: 0.025, postHeight: 0.35, halo: 1.8, sides: 6 } // 前面的燈
 const SHAFT = { radius: 0.03, sides: 6, y: 0.75, meet: 0.25 } // 拉馴鹿的桿子：離滑板多高、在馴鹿之間的哪裡會合（佔間距的比例）
 const REIN = { radius: 0.012, sides: 4 }
-const PHASE_STEP = 1.7 // 每隻馴鹿奔跑的節奏錯開（弧度）
-const PITCH_AMOUNT = 0.12 // 奔跑時身體前後點頭（弧度）
 const DEER_LIFT = 0.2 // 馴鹿身體比桿子高多少（佔身長的比例）
 
 // 馴鹿（以身長 1.5 公尺為準，最後乘上 length / DEER_SIZE）：原點在身體中間、面向 +Z
@@ -152,7 +150,7 @@ export function createSleighModel() {
     addReindeer(deerBuilder, k, c)
     const deerBuilt = deerBuilder.build()
     deerBuilt.object.position.set(spot.x, spot.y, spot.z)
-    return { built: deerBuilt, spot, phase: i * PHASE_STEP }
+    return { built: deerBuilt, spot, phase: i * r.phaseStep }
   })
 
   const object = new THREE.Group()
@@ -167,7 +165,7 @@ export function createSleighModel() {
       for (const d of deer) {
         const t = elapsed * r.bobSpeed + d.phase
         d.built.object.position.y = d.spot.y + Math.sin(t) * r.bob
-        d.built.object.rotation.x = Math.cos(t) * PITCH_AMOUNT
+        d.built.object.rotation.x = Math.cos(t) * r.pitch
       }
     },
     dispose() {

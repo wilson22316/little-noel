@@ -60,7 +60,7 @@ export const interiorConfig = {
   bakery: {
     height: 5,
     wainscot: 1.2,
-    counter: { x: -1, z: -1.6, length: 9, depth: 0.9, height: 1.0, top: 0.08 }, // 櫃檯
+    counter: { x: -1, z: -1.6, length: 9, depth: 0.9, height: 1.0, top: 0.08 }, // 櫃檯（height 是櫃身，檯面 top 疊在上面）
     register: { x: 2.6, width: 0.55, height: 0.35, depth: 0.45 }, // 收銀機（x 是在櫃檯上的位置）
     // 後牆的麵包架：從 from 到 to，每層的高度
     shelves: { from: -7.3, to: 3.4, depth: 0.6, levels: [0.55, 1.15, 1.75, 2.35], top: 2.8, board: 0.05, post: 0.08, posts: 5 },
@@ -93,7 +93,7 @@ export const interiorConfig = {
   postOffice: {
     height: 5,
     wainscot: 1.2,
-    counter: { z: -1.8, depth: 0.8, height: 0.85, top: 0.08 }, // 櫃檯（左右接到牆；比一般櫃檯矮，客人才看得到小精靈）
+    counter: { z: -1.8, depth: 0.8, height: 0.85, top: 0.08 }, // 櫃檯（左右接到牆；比一般櫃檯矮，客人才看得到小精靈；height 是櫃身，檯面 top 疊在上面）
     stage: 0.3, // 櫃檯後面的地板墊高多少（小精靈站高一點）
     // 後牆的分信格：左右範圍、上下範圍、幾欄幾列、深度、隔板厚度、幾成的格子有信
     pigeonholes: { from: -6.6, to: 6.6, bottom: 0.7, top: 3.5, columns: 20, rows: 6, depth: 0.45, board: 0.04, filled: 0.65 },
@@ -125,7 +125,7 @@ export const interiorConfig = {
   gingerbread: {
     height: 7,
     wainscot: 1.4,
-    counter: { z: -6.3, length: 11, depth: 1.0, height: 1.0, top: 0.1 }, // 後面的餅乾櫃檯
+    counter: { z: -6.3, length: 11, depth: 1.0, height: 0.9, top: 0.1 }, // 後面的餅乾櫃檯（height 是櫃身，檯面 top 疊在上面）
     jars: { count: 4, radius: 0.24, height: 0.5, lid: 0.08 }, // 櫃檯上的餅乾罐
     plates: { count: 3, radius: 0.3, cookies: 5, cookie: 0.09 }, // 櫃檯上一盤盤的餅乾（餅乾太大會互相重疊、閃爍）
     sign: { y: 4.4, width: 8, height: 1.2 }, // 後牆的黑板（寫店名）

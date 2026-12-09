@@ -67,7 +67,7 @@ export function createInterior() {
 
   // 後面的餅乾櫃檯：櫃身、糖霜檯面、正面一排薄荷糖；碰撞一路接到後牆（櫃檯後面進不去）
   const ct = c.counter
-  const bodyHeight = ct.height - ct.top
+  const bodyHeight = ct.height // 櫃身；檯面再疊在上面（同郵局、麵包店）
   const counterFront = ct.z + ct.depth / 2
   builder.solid(new THREE.BoxGeometry(ct.length, bodyHeight, ct.depth), gc.counter, { y: bodyHeight / 2, z: ct.z })
   builder.solid(new THREE.BoxGeometry(ct.length + COUNTER.overhang * 2, ct.top, ct.depth + COUNTER.overhang * 2), gc.counterTop, {
@@ -91,7 +91,7 @@ export function createInterior() {
     if (i < c.jars.count) items.push(addJar)
     if (i < c.plates.count) items.push(addPlate)
   }
-  items.forEach((add, k) => add(builder, c, gc, { x: ((k + HALF) / items.length - HALF) * ct.length, y: ct.height, z: ct.z }))
+  items.forEach((add, k) => add(builder, c, gc, { x: ((k + HALF) / items.length - HALF) * ct.length, y: ct.height + ct.top, z: ct.z }))
 
   // 後牆的招牌
   builder.sign(getPlace('gingerbread').name, { width: c.sign.width, height: c.sign.height }, { y: c.sign.y, z: room.back })

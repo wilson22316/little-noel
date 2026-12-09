@@ -1,6 +1,6 @@
 // 超巨大薑餅屋 The Great Gingerbread House 的外觀：薑餅色的牆、白色糖霜屋頂（屋簷和山牆邊往下滴）、屋頂鋪粉彩糖片、屋脊一排軟糖
 // 正面：巧克力雙開門和糖霜拱框、拱形糖霜窗、薄荷糖圓片、招牌，山牆上一個大薑餅人、山牆燈串
-// 門口的拐杖糖、大棒棒糖、軟糖矮樹叢在 addGingerbreadYard()（進屋後從窗戶、門口還看得到，所以和外殼分開）
+// 門口的拐杖糖、大棒棒糖、軟糖矮樹叢在 addGingerbreadYard()（進屋後從門口還看得到，所以和外殼分開）
 // 室內在 src/world/interiors/gingerbread.js；之後可整個換成 Blender 模型（roadmap 階段 6）
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'

@@ -123,5 +123,6 @@ export const characterConfig = {
       legs: ['#2d3142', '#4a3b30', '#3b4a6b'],
       skins: ['#d9a27c', '#f0c8a0', '#a86f4c', '#7a4e34', '#e3b08c'],
     },
+    colors: { eyes: '#2a2228' }, // 眼睛（會再乘上膚色，所以不是全黑）
   },
 }
