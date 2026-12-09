@@ -44,6 +44,6 @@ export const audioConfig = {
       cracklesPerSecond: 6,
       crackleFilter: 2400, // 高通的頻率（Hz）
     },
-    places: { home: 1, bakery: 0.6 }, // 各室內聽到的爐火大小（家裡是壁爐、麵包店是磚窯）
+    places: { home: 1, bakery: 0.6, 'post-office': 0.35, gingerbread: 0.8 }, // 各室內聽到的爐火大小（家裡是壁爐、麵包店是磚窯、郵局是小鐵爐、薑餅屋是巧克力壁爐）
   },
 }

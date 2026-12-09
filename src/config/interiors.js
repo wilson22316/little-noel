@@ -88,4 +88,67 @@ export const interiorConfig = {
     lamps: { xs: [-4.5, -1, 2.5], drop: 1.4, radius: 0.22 }, // 櫃檯上方的吊燈
     chalkboard: { x: -2, y: 3.5, width: 4.6, height: 1.0 }, // 麵包架上方的黑板（寫店名）
   },
+
+  // 小精靈郵局：後牆整面分信格，櫃檯從左牆接到右牆，後面是小精靈工作的地方（客人進不去）
+  postOffice: {
+    height: 5,
+    wainscot: 1.2,
+    counter: { z: -1.8, depth: 0.8, height: 0.85, top: 0.08 }, // 櫃檯（左右接到牆；比一般櫃檯矮，客人才看得到小精靈）
+    stage: 0.3, // 櫃檯後面的地板墊高多少（小精靈站高一點）
+    // 後牆的分信格：左右範圍、上下範圍、幾欄幾列、深度、隔板厚度、幾成的格子有信
+    pigeonholes: { from: -6.6, to: 6.6, bottom: 0.7, top: 3.5, columns: 20, rows: 6, depth: 0.45, board: 0.04, filled: 0.65 },
+    stamps: 5, // 櫃檯上等著蓋郵戳的信
+    // 右牆的鐵爐（z 是沿著牆的位置）：爐身、爐腳、煙囪管、爐火
+    stove: { z: 1.2, radius: 0.45, height: 0.85, legs: 0.25, gap: 0.3, pipe: 0.1, flame: { width: 0.25, height: 0.28 }, glowRadius: 1.8, haloSize: 2.2 },
+    tree: { x: 6.2, z: 4.2, height: 2.6, radius: 0.75, bulbs: 44, turns: 5 }, // 右前角的小聖誕樹
+    workbench: { x: -2.6, z: 1.8, width: 1.8, depth: 0.8, height: 0.5, gifts: 3 }, // 包禮物的矮桌（小精靈的高度）
+    stool: { height: 0.3, radius: 0.2 }, // 蓋郵戳、分信的小精靈站在凳子上
+    // 小精靈的位置（工作的動作在 characters.js 的 elf.motion）
+    elves: {
+      stamp: { x: -1.5, z: -2.45 }, // 櫃檯後面蓋郵戳
+      sort: { x: 2.6, z: -4.35 }, // 在分信格前分信
+      carry: { z: -3.45, from: -5.6, to: 5.6 }, // 在櫃檯後面抱著包裹走來走去
+      wrap: { x: -2.6, z: 1.2 }, // 客人這邊包禮物（面向門口）
+    },
+    elfCollider: 0.3, // 客人這邊的小精靈的碰撞半徑
+    lightStrings: { count: 3, sag: 0.4, drop: 0.25 },
+    lamps: { xs: [-4.5, 0, 4.5], drop: 1.3, radius: 0.22 }, // 櫃檯上方的吊燈
+    sign: { y: 4.15, width: 5.5, height: 0.9 }, // 分信格上方的招牌
+    // 階段 5「寄信給聖誕老人」先把位置留好（spec 7）：左牆的寫信桌、"Letters to Santa" 郵筒（z 是沿著牆的位置）
+    reserved: {
+      letterDesk: { z: 0.7, width: 0.7, length: 1.6, height: 0.78 },
+      santaMailbox: { z: 2.9, width: 0.6, depth: 0.5, height: 1.25 },
+    },
+  },
+
+  // 超巨大薑餅屋：後面的餅乾櫃檯、右牆的巧克力壁爐和薄荷糖地毯、中間裝飾餅乾的長桌、糖果聖誕樹、吊掛的棒棒糖
+  gingerbread: {
+    height: 7,
+    wainscot: 1.4,
+    counter: { z: -6.3, length: 11, depth: 1.0, height: 1.0, top: 0.1 }, // 後面的餅乾櫃檯
+    jars: { count: 4, radius: 0.24, height: 0.5, lid: 0.08 }, // 櫃檯上的餅乾罐
+    plates: { count: 3, radius: 0.3, cookies: 5, cookie: 0.09 }, // 櫃檯上一盤盤的餅乾（餅乾太大會互相重疊、閃爍）
+    sign: { y: 4.4, width: 8, height: 1.2 }, // 後牆的黑板（寫店名）
+    // 右牆的巧克力壁爐（z 是沿著牆的位置）
+    fireplace: {
+      z: 0.5,
+      width: 3.2,
+      depth: 0.8,
+      height: 2.8,
+      opening: { width: 1.5, height: 1.2 },
+      mantel: { height: 0.18, overhang: 0.2 },
+      flame: { width: 0.8, height: 0.65 },
+      glowRadius: 2.8,
+      haloSize: 3.2,
+    },
+    rug: { radius: 1.7, slices: 8, out: 2.4 }, // 壁爐前的薄荷糖地毯（out：離壁爐多遠）
+    table: { x: -3, z: 1.2, length: 6, width: 1.4, height: 0.78, cookies: 12 }, // 裝飾餅乾的長桌
+    stool: { radius: 0.3, height: 0.46, out: 0.45, perSide: 3 }, // 長桌兩邊的軟糖凳子（out：凳子中心離桌邊多遠）
+    tree: { x: -8.3, z: 5.6, height: 4, radius: 1.3, bulbs: 80, turns: 6 }, // 左前角的聖誕樹
+    canes: { height: 2.6, radius: 0.12, hook: 0.35, spots: [{ x: 8.9, z: -6.6 }, { x: -8.9, z: -6.6 }, { x: 8.9, z: 6.4 }] }, // 牆角的拐杖糖（彎鉤往房間中間）
+    lollipops: { drop: 2.2, radius: 0.4, spots: [{ x: -6, z: -2 }, { x: 0, z: -2.5 }, { x: 6, z: -2 }, { x: -1, z: 4.5 }, { x: 4, z: 4 }] }, // 天花板吊下來的棒棒糖
+    wallCookies: { height: 1.3, y: 3.6, spots: [-4.5, -1.5, 3] }, // 左牆上的薑餅人（沿著牆的位置）
+    lightStrings: { count: 4, sag: 0.5, drop: 0.3 },
+    lamps: { xs: [-5, -1], drop: 2.8, radius: 0.3 }, // 長桌上方的吊燈
+  },
 }

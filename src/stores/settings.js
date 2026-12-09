@@ -3,10 +3,12 @@ import { defineStore } from 'pinia'
 import { audioConfig } from '../config/audio.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
+import { teleportConfig } from '../config/teleport.js'
 import { timeConfig } from '../config/time.js'
 
 const STORAGE_KEY = 'little-noel:settings'
 const TIMES = ['day', 'night']
+const TELEPORT_ANIMATIONS = ['full', 'short', 'skip']
 
 function defaults() {
   // 觸控裝置（手機、平板）預設用比較省電的畫質
@@ -16,6 +18,7 @@ function defaults() {
     quality: touch ? renderConfig.defaultQuality.touch : renderConfig.defaultQuality.desktop,
     timeOfDay: timeConfig.defaultTime,
     outfit: playerConfig.defaultOutfit, // 角色外觀（player.js 的 outfits）
+    teleportAnimation: teleportConfig.defaultAnimation, // 傳送動畫：full 完整版／short 短版／skip 跳過
     musicVolume: audioConfig.defaultMusicVolume, // 音樂音量（0～1）
     sfxVolume: audioConfig.defaultSfxVolume, // 音效音量（0～1，目前是環境音）
   }
@@ -34,6 +37,7 @@ function load() {
     if (saved.quality in renderConfig.quality) result.quality = saved.quality
     if (TIMES.includes(saved.timeOfDay)) result.timeOfDay = saved.timeOfDay
     if (saved.outfit in playerConfig.outfits) result.outfit = saved.outfit
+    if (TELEPORT_ANIMATIONS.includes(saved.teleportAnimation)) result.teleportAnimation = saved.teleportAnimation
     if (isVolume(saved.musicVolume)) result.musicVolume = saved.musicVolume
     if (isVolume(saved.sfxVolume)) result.sfxVolume = saved.sfxVolume
   } catch {

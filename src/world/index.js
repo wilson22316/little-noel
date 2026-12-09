@@ -2,11 +2,13 @@
 // 這裡是純 three.js，不 import Vue 或 Pinia；需要的 store 由 main.js 傳進來
 import * as THREE from 'three'
 import { cameraConfig } from '../config/camera.js'
+import { characterConfig } from '../config/characters.js'
 import { interiorConfig } from '../config/interiors.js'
 import { movementConfig } from '../config/movement.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
 import { styleConfig } from '../config/style.js'
+import { teleportConfig } from '../config/teleport.js'
 import { timeConfig } from '../config/time.js'
 import { townConfig } from '../config/town.js'
 import { worldConfig } from '../config/world.js'
@@ -33,6 +35,7 @@ import { createZoneLoader } from './zoneLoader.js'
 const DEGREES_PER_TURN = 360
 const DEGREES_TO_RADIANS = Math.PI / 180
 const RADIANS_TO_DEGREES = 180 / Math.PI
+const NO_MOVE = { direction: null, source: 'keys', amount: 0 }
 
 /**
  * 建立 3D 世界
@@ -74,7 +77,6 @@ export function createWorld({ canvas, stores }) {
   let forestColliders = []
   function rebuildTerrain() {
     island.build()
-    roads.build()
     forest.build()
     for (const c of forestColliders) collision.remove(c)
     forestColliders = forest.colliders.map((c) => ({ type: 'circle', ...c }))
@@ -108,18 +110,32 @@ export function createWorld({ canvas, stores }) {
   const cameraRig = createCameraRig(camera)
   const input = createInput({ canvas, onToggleView: () => stores.player.toggleView() })
 
-  /** 把玩家放到某個地點的落點 */
+  /**
+   * 把玩家放到某個地點的落點：可以進去的建築（入口已經載入）落在大門正前方、面向大門，其他照 spawnPoint
+   * @returns {{ x: number, y: number, z: number, heading: number }} 落點（heading 是方位角，弧度）
+   */
   function placePlayerAt(placeId) {
     const spawn = spawnPoint(getPlace(placeId))
-    const heading = spawn.heading * DEGREES_TO_RADIANS
-    player.placeAt(spawn.x, spawn.z, heading)
-    cameraRig.yaw = heading
+    const spot = entrances.doorFront(placeId, worldConfig.spawn.doorInset) ?? {
+      x: spawn.x,
+      z: spawn.z,
+      heading: spawn.heading * DEGREES_TO_RADIANS,
+    }
+    player.placeAt(spot.x, spot.z, spot.heading)
+    cameraRig.yaw = spot.heading
+    return { ...spot, y: player.position.y }
   }
 
-  // 傳送（spec 5）：淡出 → 移到落點、等附近的區域載入 → 淡入
+  /** 先等落點附近的區域載入（才知道大門在哪、畫面也不會少東西），再放玩家 */
+  async function arriveAt(placeId) {
+    const spawn = spawnPoint(getPlace(placeId))
+    await zones.loadNear(spawn.x, spawn.z) // 載入失敗時區域那邊會記錄錯誤，這裡照樣繼續
+    return placePlayerAt(placeId)
+  }
+
   // 黑幕由介面畫：這裡每格更新 stores.world.fade（0 = 看得到、1 = 全黑）
-  let teleporting = false
-  let fadeTarget = 0
+  stores.world.fade = 1 // 一開始全黑，等起點附近載入完才淡入
+  let fadeTarget = 1
   let onFaded = null
   function fadeTo(value) {
     fadeTarget = value
@@ -129,27 +145,90 @@ export function createWorld({ canvas, stores }) {
   function updateFade(dt) {
     const fade = stores.world.fade
     if (fade === fadeTarget) return
-    const step = dt / worldConfig.teleport.fadeSeconds
+    const step = dt / teleportConfig.fadeSeconds
     stores.world.fade = fadeTarget > fade ? Math.min(fadeTarget, fade + step) : Math.max(fadeTarget, fade - step)
     if (stores.world.fade === fadeTarget) onFaded()
   }
+
+  // 傳送動畫（第一次用到才載入，進到世界後先在背景載好）
+  let arrival = null
+  let arrivalLoading = null
+  function loadArrival() {
+    arrivalLoading ??= import('./teleport/arrival.js')
+      .then((module) => (arrival = module.createArrival({ scene, camera, heightAt: player.heightAt })))
+      .catch((error) => {
+        arrivalLoading = null // 下次傳送再試
+        throw error
+      })
+    return arrivalLoading
+  }
+
+  // 路人（roadmap 階段 3）：動態載入，一開始的淡入前載好；人數看畫質，開發面板改了角色設定就重建
+  let townsfolkModule = null
+  let townsfolk = null
+  function buildTownsfolk() {
+    if (!townsfolkModule) return
+    if (townsfolk) {
+      scene.remove(townsfolk.object)
+      townsfolk.dispose()
+    }
+    townsfolk = townsfolkModule.createTownsfolk({ heightAt: player.heightAt, collision })
+    townsfolk.setCount(characterConfig.townsfolk.count[stores.settings.quality])
+    scene.add(townsfolk.object)
+  }
+  function loadTownsfolk() {
+    return import('./npc/townsfolk.js').then((module) => {
+      townsfolkModule = module
+      buildTownsfolk()
+    })
+  }
+
+  // 傳送（spec 5）：淡出 → 等落點附近的區域載入、放玩家 → 淡入，同時播傳送動畫（跳過：只有淡出淡入）
+  // 傳送途中又選了別的地點：改去新的地點（淡出、載入時直接換目的地；動畫播到一半就中止，重新淡出）
+  let teleporting = true // 一開始的淡入也算：這時選的地點等淡入後再去
+  let queued = null
   async function teleportTo(placeId) {
     teleporting = true
-    await fadeTo(1)
-    placePlayerAt(placeId)
-    await zones.loadNear(player.position.x, player.position.z) // 載入失敗時區域那邊會記錄錯誤，這裡照樣淡入
+    let target = placeId
+    while (target) {
+      queued = null
+      const mode = stores.settings.teleportAnimation
+      const ready = mode === 'skip' ? null : loadArrival().catch((error) => console.error('傳送動畫載入失敗：', error))
+      await fadeTo(1)
+      const spot = await arriveAt(target)
+      target = queued
+      if (target) continue
+      await ready
+      const show = ready && arrival ? arrival.start({ mode, firstPerson: cameraRig.view === 'first', spot }) : null
+      await fadeTo(0)
+      await show
+      target = queued
+    }
+    teleporting = false
+  }
+
+  // 一開始：等起點附近的區域和路人載入完才淡入（中央的聖誕樹、路人才不會晚出現）
+  async function enterWorld() {
+    placePlayerAt(worldConfig.spawn.place)
+    const crowd = loadTownsfolk().catch((error) => console.error('路人載入失敗：', error))
+    await arriveAt(worldConfig.spawn.place)
+    await crowd
     await fadeTo(0)
     teleporting = false
+    loadArrival().catch((error) => console.error('傳送動畫載入失敗：', error))
+    if (queued) teleportTo(queued)
   }
 
   // 每一部分依賴哪些 config：開發面板改了某個 config，只重新套用用到它的部分
   const parts = [
     { configs: [worldConfig, styleConfig], apply: rebuildTerrain },
+    { configs: [worldConfig, styleConfig, townConfig], apply: roads.build }, // 放射路在郵局、薑餅屋那段斷開（看建築的深度）
     { configs: [townConfig, worldConfig, styleConfig, interiorConfig], apply: rebuildTown },
     { configs: [styleConfig], apply: () => (sky.applyStyle(), applySurfaceStyle()) },
     { configs: [timeConfig], apply: () => time.apply() },
     { configs: [cameraConfig], apply: applyCamera },
     { configs: [playerConfig], apply: rebuildPlayerModel },
+    { configs: [characterConfig], apply: buildTownsfolk },
     { configs: [worldConfig, styleConfig], apply: snow.build },
     { configs: [renderConfig], apply: applyQuality }, // 要在雪之後：雪量看畫質
   ]
@@ -189,6 +268,7 @@ export function createWorld({ canvas, stores }) {
     resize()
     post.setSamples(quality.msaa)
     snow.setAmount(quality.snow)
+    townsfolk?.setCount(characterConfig.townsfolk.count[stores.settings.quality])
 
     // 陰影：只算玩家周圍一塊範圍（太陽光跟著玩家移動）
     const shadow = renderConfig.shadow
@@ -221,7 +301,11 @@ export function createWorld({ canvas, stores }) {
     const target = stores.player.teleportTarget
     if (target) {
       stores.player.teleportTarget = null
-      if (!teleporting) teleportTo(target) // 傳送中又點了別的地點：忽略
+      if (!teleporting) teleportTo(target)
+      else {
+        queued = target // 傳送途中又選了別的地點：改去新的地點
+        arrival?.skip()
+      }
     }
   }
 
@@ -246,12 +330,16 @@ export function createWorld({ canvas, stores }) {
 
   let indoors = null // 玩家在哪個地點的屋裡（places.js 的 id），屋外是 null
   function updatePlayer(dt, elapsed) {
+    // 傳送動畫播放中不能動：拖曳、縮放照樣讀出來但丟掉，才不會累積到播完
+    const locked = arrival?.locked ?? false
     const look = input.takeLook()
-    cameraRig.rotate(look.dx, look.dy)
     const zoom = input.takeZoom()
-    cameraRig.zoom(zoom.notches, zoom.scale)
+    if (!locked) {
+      cameraRig.rotate(look.dx, look.dy)
+      cameraRig.zoom(zoom.notches, zoom.scale)
+    }
 
-    const move = readMovement()
+    const move = locked ? NO_MOVE : readMovement()
     player.update(dt, { ...move, autoRun: stores.settings.autoRun, indoors: indoors !== null })
     if (cameraRig.view === 'first') player.heading = cameraRig.yaw // 第一人稱：身體面向視線
 
@@ -274,6 +362,8 @@ export function createWorld({ canvas, stores }) {
     cameraRig.update(dt, player, { followAmount, limit: entrances.limitCamera })
     // 第一人稱不畫自己；第三人稱的鏡頭被牆擋到太靠近角色時也不畫
     playerModel.object.visible = cameraRig.view === 'third' && cameraRig.distance > cameraConfig.thirdPerson.hidePlayerWithin
+    // 傳送動畫：接手鏡頭和玩家外觀（袋子裡不畫、跳出來的弧線）
+    if (arrival?.active) arrival.update(dt, { playerObject: playerModel.object, firstPerson: cameraRig.view === 'first' })
 
     // 寫回 store 給 UI（地圖）用
     stores.player.x = player.position.x
@@ -288,6 +378,7 @@ export function createWorld({ canvas, stores }) {
     syncStores()
     updatePlayer(dt, timer.getElapsed())
     zones.update(player.position, dt, timer.getElapsed())
+    townsfolk?.update(dt, { player: player.position })
     updateFade(dt)
     time.update(dt)
     time.followTarget(player.position)
@@ -300,7 +391,7 @@ export function createWorld({ canvas, stores }) {
 
   applyConfig()
   time.setTime(stores.settings.timeOfDay, true)
-  placePlayerAt(worldConfig.spawn.place)
+  enterWorld()
   window.addEventListener('resize', resize)
   renderer.setAnimationLoop(render)
 
@@ -308,6 +399,22 @@ export function createWorld({ canvas, stores }) {
     applyConfig,
     // 開發時除錯用（main.js 只在開發模式掛到 window）
     // render(timestamp)：手動推進一格畫面（瀏覽器在背景、畫面迴圈停住時測試用）
-    debug: { renderer, scene, camera, time, forest, zones, entrances, snow, post, player, cameraRig, placePlayerAt, render },
+    debug: {
+      renderer,
+      scene,
+      camera,
+      time,
+      forest,
+      zones,
+      entrances,
+      snow,
+      post,
+      player,
+      cameraRig,
+      placePlayerAt,
+      render,
+      getArrival: () => arrival, // 傳送動畫（載入後才有）
+      getTownsfolk: () => townsfolk, // 路人（載入後才有）
+    },
   }
 }

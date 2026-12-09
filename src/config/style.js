@@ -61,6 +61,19 @@ export const styleConfig = {
     bakeryTrim: '#8a5a44',
     bakeryStripes: ['#8a5a44', '#f2e4c6'],
     bread: '#d99a4e',
+    postOffice: '#3d6fb8', // 郵局的寶藍外牆
+    postOfficeTrim: '#f2e4c6',
+    postBox: '#d8352b', // 郵筒、鐘樓尖頂
+    envelope: '#f4f7fc', // 山牆的信封徽章
+    waxSeal: '#b82a22',
+    clockHands: '#2b2036',
+    parcels: ['#b5793f', '#c98d55', '#a06a3a'], // 牛皮紙包裹
+    parcelString: '#f4f7fc',
+    gingerbread: '#b5793f', // 薑餅屋的牆
+    icing: '#fbf7f0', // 糖霜
+    chocolate: '#5a3424', // 巧克力門
+    candyTiles: ['#f7d6dc', '#cfe8f7', '#fdf0b8', '#d9f2dc', '#e8d5f5'], // 屋頂的粉彩糖片
+    gumdrops: ['#d8352b', '#4c9c66', '#f5b82e', '#ff80dc', '#5b88f0'], // 軟糖
     brownstones: ['#8a5a44', '#a4513d', '#cc4134', '#3d6fb8', '#e6ae3f', '#4c9c66'], // 住宅外牆，依序輪流
     gardenShade: 0.82, // 住宅最下面一層（半地下）的牆比較暗
   },
@@ -104,6 +117,43 @@ export const styleConfig = {
       bread: ['#d99a4e', '#c27f3a', '#e8b76a', '#a8642c'], // 麵包烤色
       register: '#d8352b',
       pastry: ['#f7d6dc', '#f5b82e', '#7a4a32'],
+    },
+    postOffice: {
+      floor: ['#d8c9a3', '#33568f'], // 格子地磚
+      wallpaper: ['#e9eef6', '#dde5f1'], // 淡藍條紋壁紙
+      wainscot: '#2f5a99',
+      counter: '#5e3b2a',
+      counterTop: '#f4f1e8',
+      pigeonholes: '#8a5a44', // 分信格
+      letters: ['#f4f7fc', '#f2e4c6', '#fbe7b0', '#f7d6dc'], // 信封
+      parcels: ['#b5793f', '#c98d55'],
+      stove: '#2b2036', // 鐵爐
+      stamp: '#d8352b', // 郵戳的印台
+      ink: '#1d1a26',
+      paper: '#f6efe0',
+      quill: '#f4f7fc',
+      santaMailbox: '#d8352b', // 階段 5 的 "Letters to Santa" 郵筒
+      santaTrim: '#f5b82e',
+      gifts: ['#d8352b', '#3d6fb8', '#f5b82e', '#4c9c66'], // 包禮物的桌上
+      ribbon: '#f5b82e',
+    },
+    gingerbread: {
+      floor: ['#5a3424', '#c98d55'], // 巧克力和焦糖色的格子地磚
+      wallpaper: ['#c98d55', '#bd8048'], // 薑餅色條紋
+      wainscot: '#5a3424',
+      trim: '#fbf7f0', // 線板是糖霜
+      ceiling: '#f6e7d0',
+      counter: '#7a4a32',
+      counterTop: '#fbf7f0',
+      jar: '#cfe8f7', // 玻璃罐
+      jarLid: '#d8352b',
+      plate: '#f4f7fc',
+      cookies: ['#c98d55', '#b5793f', '#e0b07a'],
+      chocolate: '#4a2a1c', // 壁爐
+      chocolateTrim: '#7a4a32',
+      table: '#f7d6dc', // 裝飾餅乾的長桌（草莓糖霜）
+      tableLegs: '#fbf7f0',
+      sprinkles: ['#d8352b', '#4c9c66', '#f5b82e', '#5b88f0', '#ff80dc'],
     },
   },
 

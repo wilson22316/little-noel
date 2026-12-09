@@ -10,6 +10,8 @@ const zoneList = [
   { places: ['gift-shop', 'sweets', 'cocoa'], load: () => import('./zones/innerShops.js') },
   { places: ['residential', 'home'], load: () => import('./zones/residential.js') },
   { places: ['bakery'], load: () => import('./zones/bakery.js') },
+  { places: ['post-office'], load: () => import('./zones/postOffice.js') },
+  { places: ['gingerbread'], load: () => import('./zones/gingerbread.js') },
 ]
 
 /**

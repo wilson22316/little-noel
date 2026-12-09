@@ -1,8 +1,9 @@
-// 廣場與道路（spec 2.1）：中央廣場、3 圈環狀路、4 條放射路
+// 廣場與道路（spec 2.1）：中央廣場、3 圈環狀路、4 條放射路（蓋在路上的郵局、薑餅屋那段斷開）
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { styleConfig } from '../config/style.js'
 import { worldConfig } from '../config/world.js'
+import { radialRoadBreaks } from './layout.js'
 import { createMaterial } from './materials.js'
 
 const DEGREES_PER_TURN = 360
@@ -24,13 +25,21 @@ export function createRoads() {
     for (const ring of ringRoads) {
       parts.push(new THREE.RingGeometry(ring.radius - ring.width / 2, ring.radius + ring.width / 2, ringRoadSegments, 1))
     }
-    // 放射路：先在 XY 平面上沿 +Y（轉到地面後是北）放好，再依方位角旋轉
-    const length = radialRoads.to - radialRoads.from
+    // 放射路：先在 XY 平面上沿 +Y（轉到地面後是北）放好，再依方位角旋轉；被建築擋住的那段跳過
+    const breaks = radialRoadBreaks()
     for (const bearing of radialRoads.bearings) {
-      const road = new THREE.PlaneGeometry(radialRoads.width, length)
-      road.translate(0, radialRoads.from + length / 2, 0)
-      road.rotateZ((-bearing / DEGREES_PER_TURN) * Math.PI * 2)
-      parts.push(road)
+      let start = radialRoads.from
+      const cuts = breaks.filter((b) => b.bearing === bearing).sort((a, b) => a.from - b.from)
+      for (const cut of [...cuts, { from: radialRoads.to, to: radialRoads.to }]) {
+        const end = Math.min(cut.from, radialRoads.to)
+        if (end > start) {
+          const road = new THREE.PlaneGeometry(radialRoads.width, end - start)
+          road.translate(0, (start + end) / 2, 0)
+          road.rotateZ((-bearing / DEGREES_PER_TURN) * Math.PI * 2)
+          parts.push(road)
+        }
+        start = Math.max(start, cut.to)
+      }
     }
     roads.geometry.dispose()
     roads.geometry = mergeGeometries(parts).rotateX(-Math.PI / 2)

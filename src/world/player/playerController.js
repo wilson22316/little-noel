@@ -121,6 +121,7 @@ export function createPlayerController({ collision }) {
     position,
     placeAt,
     update,
+    heightAt,
     get heading() {
       return heading
     },

@@ -1,6 +1,5 @@
 <script setup>
-// 設定（spec 11）：外觀、自動奔跑、畫質、白天／夜晚、音樂和音效音量；改了立刻生效，存在 localStorage（settings store）
-// 傳送動畫之後的階段再加
+// 設定（spec 11）：外觀、自動奔跑、畫質、白天／夜晚、傳送動畫、音樂和音效音量；改了立刻生效，存在 localStorage（settings store）
 import { uiConfig } from '../config/ui.js'
 import { useSettingsStore } from '../stores/settings.js'
 import ModalDialog from './ModalDialog.vue'
@@ -47,6 +46,16 @@ const rows = [
     options: [
       { value: 'day', label: '白天' },
       { value: 'night', label: '夜晚' },
+    ],
+  },
+  {
+    key: 'teleportAnimation',
+    label: '傳送動畫',
+    note: '完整版：聖誕老人的雪橇送來禮物袋・短版：禮物袋直接掉下來・跳過：淡出淡入',
+    options: [
+      { value: 'full', label: '完整版' },
+      { value: 'short', label: '短版' },
+      { value: 'skip', label: '跳過' },
     ],
   },
 ]

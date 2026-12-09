@@ -20,6 +20,13 @@ export const uiConfig = {
     markerRadius: 2.2, // 地點圓點的半徑
     // 地名放在圓點的哪一邊，避免互相重疊（below／above／left／right／upper-left／upper-right／lower-left／lower-right）
     // 沒列出的放在正下方；之後加了地點要重新看一次
-    labelSide: { 'gift-shop': 'upper-left', sweets: 'upper-right', cocoa: 'lower-right', bakery: 'left' },
+    labelSide: {
+      'gift-shop': 'upper-left',
+      sweets: 'upper-right',
+      cocoa: 'lower-right',
+      bakery: 'left',
+      'post-office': 'above', // 郵局在正北：地名往外放，才不會壓到內圈的店
+      gingerbread: 'below', // 薑餅屋在正南：地名往外放，才不會壓到中央廣場的地名
+    },
   },
 }

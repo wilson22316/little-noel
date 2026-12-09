@@ -5,7 +5,7 @@ import { styleConfig } from '../config/style.js'
 import { townConfig } from '../config/town.js'
 import { worldConfig } from '../config/world.js'
 import { createBuilder } from './buildings/kit.js'
-import { polarToXZ } from './layout.js'
+import { polarToXZ, radialRoadBreaks } from './layout.js'
 
 const DEGREES_PER_QUARTER = 90
 const POST_SIDES = 8
@@ -71,10 +71,12 @@ function lampSpots() {
   const { radialRoads, ringRoads } = worldConfig
   const spots = []
   const sideOffset = radialRoads.width / 2 + l.roadOffset
+  const breaks = radialRoadBreaks()
   for (const bearing of radialRoads.bearings) {
     const right = polarToXZ(sideOffset, bearing + DEGREES_PER_QUARTER) // 往路的右側
     for (let r = l.radialFrom; r <= l.radialTo; r += l.radialSpacing) {
       if (ringRoads.some((ring) => Math.abs(r - ring.radius) < ring.width / 2 + l.ringClearance)) continue
+      if (breaks.some((b) => b.bearing === bearing && r > b.from - l.buildingClearance && r < b.to + l.buildingClearance)) continue
       const center = polarToXZ(r, bearing)
       for (const side of [-1, 1]) spots.push({ x: center.x + side * right.x, z: center.z + side * right.z })
     }

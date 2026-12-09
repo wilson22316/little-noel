@@ -11,6 +11,8 @@ import { placeColliders } from './buildings/kit.js'
 const interiorList = {
   home: () => import('./interiors/home.js'),
   bakery: () => import('./interiors/bakery.js'),
+  'post-office': () => import('./interiors/postOffice.js'),
+  gingerbread: () => import('./interiors/gingerbread.js'),
 }
 
 const EPSILON = 1e-6
@@ -183,7 +185,20 @@ export function createEntrances({ scene, collision }) {
     return allowed
   }
 
-  return { add, remove, update, limitCamera }
+  /**
+   * 地點大門正前方 distance 公尺、面向大門的位置（傳送落點）
+   * @returns {{ x: number, z: number, heading: number } | null} heading 是方位角（弧度）；地點沒有入口（或區域還沒載入）時是 null
+   */
+  function doorFront(place, distance) {
+    for (const entry of entries.values()) {
+      if (entry.entrance.place !== place) continue
+      const { ry } = entry.entrance.at // 建築的正面朝自己的 +Z，在世界裡是 (sin ry, cos ry)
+      return { x: entry.doorX + Math.sin(ry) * distance, z: entry.doorZ + Math.cos(ry) * distance, heading: -ry }
+    }
+    return null
+  }
+
+  return { add, remove, update, limitCamera, doorFront }
 }
 
 function contains(box, point) {

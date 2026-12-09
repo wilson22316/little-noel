@@ -59,7 +59,7 @@ export function pick(list, i) {
  * @param {number} spec.wainscot 腰板高度
  * @param {{ x: number, width: number, height: number }} spec.door 前牆的門洞（x 是建築座標）
  * @param {{ x: number, y: number, width: number, height: number }[]} spec.windows 前牆的窗戶（y 是中心離地板多高）
- * @param {{ wallpaper: string[], wainscot: string }} spec.colors
+ * @param {{ wallpaper: string[], wainscot: string, trim?: string, ceiling?: string }} spec.colors trim、ceiling 省略時用 style.js 的共用顏色
  * @param {{ x: number, z: number }} spec.tile 地板每一格（木條或地磚）的大小
  * @param {(i: number, j: number) => string} spec.floorColor 地板第 i 欄、第 j 列的顏色
  * @returns 建築自己座標的碰撞、地板、室內空間（見 entrances.js 的 room）
@@ -68,7 +68,7 @@ export function addRoom(builder, { halfWidth, halfDepth, floor, height, wainscot
   const c = interiorConfig
   const T = c.wallThickness
   const trim = c.trim
-  const trimColor = styleConfig.interiors.trim
+  const trimColor = colors.trim ?? styleConfig.interiors.trim
   const innerX = halfWidth - T
   const innerZ = halfDepth - T
   const floorY = floor + c.floorLift
@@ -138,7 +138,7 @@ export function addRoom(builder, { halfWidth, halfDepth, floor, height, wainscot
   builder.begin({ y: floorY, rx: -Math.PI / 2 })
   addGrid(builder, { x0: -innerX, x1: innerX, y0: -halfDepth, y1: innerZ }, { x: tile.x, y: tile.z }, floorColor)
   builder.end()
-  builder.solid(new THREE.PlaneGeometry(innerX * 2, innerZ * 2), styleConfig.interiors.ceiling, { y: floorY + height, rx: Math.PI / 2 })
+  builder.solid(new THREE.PlaneGeometry(innerX * 2, innerZ * 2), colors.ceiling ?? styleConfig.interiors.ceiling, { y: floorY + height, rx: Math.PI / 2 })
 
   return {
     colliders,

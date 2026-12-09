@@ -67,6 +67,33 @@ export const townConfig = {
     door: { width: 2.2, height: 3.1, depth: 0.2 }, // 雙開門，會自動開關
   },
 
+  // 小精靈郵局 Elf Post Office（spec 2.2）：中圈北，蓋在北邊放射路的盡頭（放射路在建築這段斷開）
+  postOffice: {
+    width: 15,
+    depth: 11,
+    height: 6.5,
+    roofHeight: 3.5,
+    door: { width: 2.4, height: 3.2, depth: 0.2 }, // 雙開門，會自動開關
+    windows: { x: 4.4, y: 2.4, width: 2.4, height: 2.4 }, // 門兩邊的大窗（x：離中線多遠，y：中心高度）
+    tower: { size: 2.6, height: 3, roofHeight: 2.6, clockRadius: 0.8 }, // 屋脊上的鐘樓（鐘面夜晚會亮）
+    mailbox: { x: 2.9, out: 1.2, radius: 0.32, height: 1.2 }, // 門口右邊的紅色郵筒（out：離正面多遠）
+    parcels: { x: -3, out: 1.1 }, // 門口左邊的包裹堆
+  },
+
+  // 超巨大薑餅屋 The Great Gingerbread House（spec 2.2）：中圈南，蓋在南邊放射路的盡頭（放射路在建築這段斷開）
+  gingerbread: {
+    width: 20,
+    depth: 15,
+    height: 7.5,
+    roofHeight: 7,
+    door: { width: 2.8, height: 3.6, depth: 0.25 }, // 巧克力雙開門，會自動開關
+    windows: { x: 6, y: 3.2, width: 2.6, height: 3 }, // 門兩邊的窗（x：離中線多遠，y：中心高度；上面有半圓拱）
+    cookieMan: { height: 3.7, lift: 0.4 }, // 山牆上的大薑餅人（lift：中心在屋頂高度的哪裡，比例）
+    cane: { x: 2.7, out: 1.4, height: 4.4, radius: 0.22 }, // 門口兩根拐杖糖（out：離正面多遠）
+    lollipop: { x: 8.2, out: 2.4, height: 3.6, radius: 1.1 }, // 前面兩支大棒棒糖
+    gumdrops: { xs: [3.8, 8.6], out: 0.9, radius: 0.75 }, // 牆腳的軟糖矮樹叢（左右對稱）
+  },
+
   // 路燈：沿放射路兩側，和第 1 圈的路口兩側
   streetLights: {
     height: 4.2,
@@ -75,6 +102,7 @@ export const townConfig = {
     radialTo: 160,
     radialSpacing: 20,
     ringClearance: 6, // 離環狀路多近就不放（路口）
+    buildingClearance: 3, // 離蓋在放射路上的建築（郵局、薑餅屋）多近就不放
     plazaRingOffset: 15, // 第 1 圈的路燈放在放射路兩側幾度
     colliderRadius: 0.3,
     halo: 3.2, // 光暈直徑

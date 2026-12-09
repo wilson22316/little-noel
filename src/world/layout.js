@@ -1,8 +1,12 @@
 // 世界的座標約定與地點位置
 // 方位角：度數，0 = 北、順時針；場景座標：北 = -Z、東 = +X
+import { townConfig } from '../config/town.js'
 import { worldConfig } from '../config/world.js'
+import { getPlace } from '../data/places.js'
 
 const DEGREES_PER_TURN = 360
+// 蓋在放射路上的建築（spec 2.2：郵局在北、薑餅屋在南）：地點 id → town.js 裡這棟建築的設定
+const ROAD_BUILDINGS = { 'post-office': 'postOffice', gingerbread: 'gingerbread' }
 
 /** 方位角（度）＋半徑 → 場景座標 { x, z } */
 export function polarToXZ(radius, bearingDeg) {
@@ -27,6 +31,24 @@ export function placePosition(place) {
  */
 export function facingCenter(frontRadius, bearingDeg, depth) {
   return { ...polarToXZ(frontRadius + depth / 2, bearingDeg), ry: (-bearingDeg / DEGREES_PER_TURN) * Math.PI * 2 }
+}
+
+/**
+ * 放射路被建築擋住的範圍：放射路在這段斷開（大街直通建築正門，建築後面再接上），路燈也避開
+ * 只算已經蓋好的地點（phase 不超過 builtPhase）
+ * @returns {{ bearing: number, from: number, to: number }[]} from、to 是離中心的距離
+ */
+export function radialRoadBreaks() {
+  const { radialRoads, ringRadius, builtPhase } = worldConfig
+  const breaks = []
+  for (const [id, key] of Object.entries(ROAD_BUILDINGS)) {
+    const place = getPlace(id)
+    const building = townConfig[key]
+    if (!building || place.phase > builtPhase || !radialRoads.bearings.includes(place.angle)) continue
+    const front = ringRadius[place.ring]
+    breaks.push({ bearing: place.angle, from: front, to: front + building.depth })
+  }
+  return breaks
 }
 
 /** 起點與傳送落點：{ x, z, heading }（heading 為方位角，度） */

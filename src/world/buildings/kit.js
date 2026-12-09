@@ -51,6 +51,19 @@ function merge(list) {
 }
 
 /**
+ * 零件上色、擺好位置後合併成一個幾何（只有幾何、不建立網格；例如角色要用 InstancedMesh 畫的零件）
+ * @param {{ geometry: THREE.BufferGeometry, color?: string | null, at?: object }[]} parts color 為 null 表示幾何已經自己上好色
+ */
+export function mergePainted(parts) {
+  return merge(
+    parts.map(({ geometry, color = '#ffffff', at }) => {
+      const result = prepare(geometry).applyMatrix4(matrixOf(at))
+      return color === null ? result : paintGeometry(result, color)
+    }),
+  )
+}
+
+/**
  * 建築工具：零件放進來，最後 build() 依材質合併成一個 Group
  * 零件位置都在「目前的座標系」：begin({ x, y, z, ry }) 進入一個物件的座標系、end() 回到上一層
  * @param {object} [options]

@@ -1,7 +1,7 @@
 // 世界的尺寸與配置（單位：公尺；方位角用度數，0 = 北、順時針）
 export const worldConfig = {
   seed: 20261224, // 固定亂數種子：每次產生的島都一樣
-  builtPhase: 2, // 目前做到第幾階段：地圖與傳送只列出 phase 不超過這個值的地點
+  builtPhase: 3, // 目前做到第幾階段：地圖與傳送只列出 phase 不超過這個值的地點
 
   // 島與海（spec 2.1）：島＋一圈海做成一個圓盤，海的最外圈融進背景色
   islandRadius: 300, // 島的半徑＝海岸線
@@ -45,16 +45,12 @@ export const worldConfig = {
   // 各圈地點（建築正面）所在的半徑：地點位置＝這個半徑＋places.js 的方位角
   ringRadius: { center: 0, inner: 40, middle: 90, outer: 232 },
 
-  // 起點與傳送落點：落在地點正前方（靠中心那一側），面向地點
+  // 起點與傳送落點：落在地點正前方（靠中心那一側），面向地點；傳送動畫在 teleport.js
   spawn: {
     place: 'tree-plaza', // 一開始出現在哪個地點（spec 2.1：中央的聖誕樹廣場）
     centerRadius: 18, // 中心的地點：落在離中心多遠（方位看 places.js 的 angle）
     inset: 7, // 其他地點：落在建築正面往中心多少公尺
-  },
-
-  // 傳送（spec 5）：第一階段是淡出、淡入
-  teleport: {
-    fadeSeconds: 0.45, // 淡出（或淡入）要幾秒
+    doorInset: 4, // 可以進去的建築：落在大門正前方多少公尺、面向大門
   },
 
   // 下雪：雪花粒子跟著鏡頭，在鏡頭周圍的方塊裡落下（數量再乘上畫質設定的 snow）

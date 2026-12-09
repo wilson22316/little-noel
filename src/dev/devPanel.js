@@ -2,12 +2,14 @@
 import GUI from 'lil-gui'
 import { audioConfig } from '../config/audio.js'
 import { cameraConfig } from '../config/camera.js'
+import { characterConfig } from '../config/characters.js'
 import { inputConfig } from '../config/input.js'
 import { interiorConfig } from '../config/interiors.js'
 import { movementConfig } from '../config/movement.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
 import { styleConfig } from '../config/style.js'
+import { teleportConfig } from '../config/teleport.js'
 import { timeConfig } from '../config/time.js'
 import { townConfig } from '../config/town.js'
 import { worldConfig } from '../config/world.js'
@@ -18,6 +20,8 @@ const groups = {
   移動: movementConfig,
   操作: inputConfig,
   玩家外觀: playerConfig,
+  傳送: teleportConfig,
+  角色: characterConfig,
   世界: worldConfig,
   小鎮: townConfig,
   室內: interiorConfig,
