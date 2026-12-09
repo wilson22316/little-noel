@@ -78,6 +78,70 @@ export const styleConfig = {
     gardenShade: 0.82, // 住宅最下面一層（半地下）的牆比較暗
   },
 
+  // 外圈區域（階段 4，spec 2.2）：滑雪場、遊樂園、聖誕樹農場、湖邊小屋、港口
+  outer: {
+    wood: '#8a5a3c', // 拱門柱子、圍籬、長椅
+    darkWood: '#5e3b2a',
+    archGarland: '#2a7a45', // 拱門上的松枝
+    stone: '#9aa0ac', // 石頭基座、煙囪
+    // 滑雪場
+    lodge: '#7a4a32', // 山腳小木屋的木牆
+    lodgeTrim: '#f2e4c6',
+    liftSteel: '#5b6577', // 纜車的支柱、站
+    liftCable: '#2b2036',
+    liftChair: '#d8352b',
+    liftSeat: '#3d6fb8',
+    pisteMarkers: ['#e8572a', '#2b2036'], // 滑雪道兩側的標示桿（輪流）
+    skier: { jacket: ['#d8352b', '#3d6fb8', '#f5b82e'], pants: '#2b2036', helmet: '#f4f7fc', skis: '#f5b82e', skin: '#e3b08c' },
+    snowman: { snow: '#f4f7fc', coal: '#2b2036', carrot: '#f08a24', scarf: '#d8352b', hat: '#2b2036' },
+    // 遊樂園
+    parkPlaza: '#ead8c4', // 廣場鋪面
+    wheelFrame: '#f4f7fc', // 摩天輪的鋼架
+    wheelHub: '#d8352b',
+    gondolas: ['#d8352b', '#3d6fb8', '#f5b82e', '#4c9c66', '#ff80dc'], // 車廂（輪流）
+    gondolaRoof: '#f4f7fc',
+    canopyStripes: ['#d8352b', '#f4f7fc'], // 旋轉木馬的頂棚
+    carouselGold: '#f5b82e', // 平台、柱子
+    carouselBase: '#3d6fb8',
+    horses: ['#f4f7fc', '#f7d6dc', '#cfe8f7', '#fdf0b8'], // 木馬（輪流）
+    saddle: '#d8352b',
+    boothStripes: [['#3d6fb8', '#f4f7fc'], ['#d8352b', '#f5b82e']], // 攤位的遮陽棚（每個攤位一組）
+    booth: '#f2e4c6',
+    // 聖誕樹農場
+    barn: '#b8352b',
+    barnTrim: '#f4f7fc',
+    barnRoof: '#5b4a42',
+    firGreen: '#2f7d50', // 田裡的聖誕樹
+    firShade: '#256a43', // 下層比較暗
+    net: '#d9c9a0', // 綁樹的網子
+    // 湖邊小屋
+    ice: '#a9cdea', // 結冰的湖面
+    iceSnow: '#eef4fa', // 冰上的積雪
+    logs: '#7a4a32', // 木屋的原木
+    logEnds: '#c99a6a', // 原木的切面
+    firewood: '#a06a3a',
+    boat: '#3d6fb8', // 結凍的小船
+    fire: '#ff9a3a', // 火堆（夜晚會亮）
+    // 港口
+    office: '#4f7da3', // 港務所的木牆
+    officeTrim: '#f4f7fc',
+    officeRoof: '#2f4a66',
+    deck: '#9a7a56', // 碼頭木板
+    pilings: '#5e4632', // 碼頭的木樁
+    rope: '#e2d2b0',
+    bollard: '#2b2036',
+    crates: ['#b5793f', '#c98d55', '#a06a3a'],
+    barrel: '#7a4a32',
+    rocks: '#8d93a0', // 燈塔的礁石
+    lighthouseStripes: ['#d8352b', '#f4f7fc'],
+    lighthouseCap: '#2b2036',
+    hulls: { fishing: '#d8352b', sail: '#3d6fb8', dinghy: '#4c9c66' }, // 船身
+    boatDeck: '#c9a77a',
+    boatCabin: '#f4f7fc',
+    sailCloth: '#f4f1e8',
+    mast: '#8a5a3c',
+  },
+
   // 室內（spec 7）：會亮的窗戶、燈、燈串顏色在 time.js
   interiors: {
     trim: '#f2e4c6', // 線板、門框、窗框

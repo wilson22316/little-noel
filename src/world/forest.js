@@ -1,9 +1,11 @@
-// 外圈的松樹林（階段 1 的佔位）：用 InstancedMesh 一次畫很多棵，分成扇形方便略過看不到的部分
+// 外圈的松樹林：用 InstancedMesh 一次畫很多棵，分成扇形方便略過看不到的部分
+// 外圈區域的空地和支路（階段 4）不長樹
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { outerConfig } from '../config/outer.js'
 import { styleConfig } from '../config/style.js'
 import { worldConfig } from '../config/world.js'
-import { groundHeight } from './ground.js'
+import { groundHeight, isOuterClearing } from './ground.js'
 import { createMaterial, paintGeometry } from './materials.js'
 import { createRandom, fbm } from './noise.js'
 
@@ -88,7 +90,7 @@ function buildPineGeometry() {
   return merged
 }
 
-// 在外圈隨機找位置：避開空地、彼此保持距離
+// 在外圈隨機找位置：避開空地（雜訊的林間空地、外圈區域）、彼此保持距離
 function placeTrees() {
   const f = worldConfig.forest
   const random = createRandom(worldConfig.seed)
@@ -104,6 +106,7 @@ function placeTrees() {
     const x = r * Math.sin(a)
     const z = -r * Math.cos(a)
     if (fbm(x * f.clearingScale, z * f.clearingScale, CLEARING_NOISE_OCTAVES) < f.clearingThreshold) continue
+    if (isOuterClearing(x, z, outerConfig.treeMargin)) continue
 
     const gx = Math.floor(x / cell)
     const gz = Math.floor(z / cell)

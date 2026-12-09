@@ -48,8 +48,8 @@ export function createStreetLights() {
   }
 }
 
-// 一盞路燈：底座、燈桿、會亮的燈罩、小屋頂和積雪、光暈
-function addLamp(builder) {
+/** 一盞路燈：底座、燈桿、會亮的燈罩、小屋頂和積雪、光暈（外圈區域也用，原點在燈桿底部） */
+export function addLamp(builder) {
   const l = townConfig.streetLights
   const colors = styleConfig.town
   builder.solid(new THREE.CylinderGeometry(BASE.top, BASE.bottom, BASE.height, POST_SIDES), colors.iron, { y: BASE.height / 2 })

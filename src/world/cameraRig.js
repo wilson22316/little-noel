@@ -15,6 +15,8 @@ export function createCameraRig(camera) {
   let zoomTarget = cameraConfig.thirdPerson.distance // 玩家用滾輪、雙指選的距離
   let zoomDistance = zoomTarget // 平滑跟上 zoomTarget 的距離
   let distance = zoomTarget // 實際距離：被牆擋住時比較近
+  let extra = 0 // 駕駛交通工具時多拉遠的距離（平滑跟上）
+  let height = cameraConfig.thirdPerson.targetHeight // 看向角色腳底以上多高（平滑跟上；駕駛時比較高）
   const lookDirection = new THREE.Vector3()
   const back = new THREE.Vector3() // 從角色指向鏡頭的方向
   const target = new THREE.Vector3()
@@ -56,8 +58,10 @@ export function createCameraRig(camera) {
    * @param {number} options.followAmount 0～1，越大越快轉到角色後方（拖曳中給 0）
    * @param {(target: THREE.Vector3, direction: THREE.Vector3, distance: number) => number} [options.limit]
    *   從 target 往 direction 最多能退多遠（室內的牆）
+   * @param {number} [options.extraDistance] 第三人稱再拉遠多少（駕駛交通工具時）
+   * @param {number} [options.targetHeight] 第三人稱看向腳底以上多高（沒給就用 config）
    */
-  function update(dt, player, { followAmount, limit }) {
+  function update(dt, player, { followAmount, limit, extraDistance = 0, targetHeight }) {
     const third = cameraConfig.thirdPerson
     if (view === 'third' && followAmount > 0 && third.followRate > 0) {
       const t = 1 - Math.exp(-third.followRate * followAmount * dt)
@@ -67,12 +71,16 @@ export function createCameraRig(camera) {
     lookDirection.set(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), -Math.cos(pitch) * Math.cos(yaw))
 
     if (view === 'third') {
-      zoomDistance += (zoomTarget - zoomDistance) * (1 - Math.exp(-third.zoom.smoothing * dt))
+      const smooth = 1 - Math.exp(-third.zoom.smoothing * dt)
+      zoomDistance += (zoomTarget - zoomDistance) * smooth
+      extra += (extraDistance - extra) * smooth
+      height += ((targetHeight ?? third.targetHeight) - height) * smooth
       target.copy(player.position)
-      target.y += third.targetHeight
+      target.y += height
       back.copy(lookDirection).negate()
       // 被擋住時立刻拉近（不穿牆）；不再被擋住時慢慢退回去
-      const allowed = limit ? limit(target, back, zoomDistance) : zoomDistance
+      const wanted = zoomDistance + extra
+      const allowed = limit ? limit(target, back, wanted) : wanted
       distance = allowed <= distance ? allowed : distance + (allowed - distance) * (1 - Math.exp(-third.wallRecoverRate * dt))
       camera.position.copy(target).addScaledVector(back, distance)
       const floor = groundHeight(camera.position.x, camera.position.z) + third.groundClearance

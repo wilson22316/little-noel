@@ -11,8 +11,9 @@ const EPSILON = 1e-6 // 太小的距離視為 0，避免除以 0
  * 碰撞物：
  * - 圓形 { type: 'circle', x, z, r }
  * - 方形 { type: 'box', x, z, halfWidth, halfDepth, rotation }（rotation：繞 Y 軸的弧度，同 three.js）
- * 地板：方形加上高度 { ..., heightBack, heightFront, maxHeight? }
+ * 地板：方形加上高度 { ..., heightBack, heightFront, maxHeight?, overWater? }
  * - 高度從方形自己座標的 -Z 端（heightBack）線性變到 +Z 端（heightFront），可做成斜坡；maxHeight 是上限
+ * - overWater：伸到海上的地板（港口的碼頭）：站在上面時不受海邊的限制（碼頭兩側要自己用碰撞物擋住）
  */
 export function createCollisionWorld() {
   const cells = new Map()
@@ -76,10 +77,10 @@ export function createCollisionWorld() {
         else pushOutOfBox(position, radius, c)
       }
     }
-    // 不能走進海裡
+    // 不能走進海裡（站在伸到海上的碼頭上除外）
     const limit = walkableRadius() - radius
     const r = Math.hypot(position.x, position.z)
-    if (r > limit) {
+    if (r > limit && !onOverWaterFloor(position.x, position.z)) {
       position.x *= limit / r
       position.z *= limit / r
     }
@@ -95,6 +96,20 @@ export function createCollisionWorld() {
 
   function removeFloor(floor) {
     floors.delete(floor)
+  }
+
+  // (x, z) 在某塊地板的範圍裡
+  function inside(f, x, z) {
+    const dx = x - f.x
+    const dz = z - f.z
+    return Math.abs(dx * f.cos - dz * f.sin) <= f.halfWidth && Math.abs(dx * f.sin + dz * f.cos) <= f.halfDepth
+  }
+
+  function onOverWaterFloor(x, z) {
+    for (const f of floors) {
+      if (f.overWater && inside(f, x, z)) return true
+    }
+    return false
   }
 
   /** (x, z) 上最高的地板高度；不在任何地板上時回傳 -Infinity（地板只有幾塊，直接全部檢查） */
@@ -113,7 +128,25 @@ export function createCollisionWorld() {
     return height
   }
 
-  return { add, remove, resolve, addFloor, removeFloor, floorHeight }
+  /** 半徑 radius 的圓放在 (x, z) 會不會碰到碰撞物或超出海邊（下車、降落時找空地用，不會移動任何東西） */
+  function blocked(x, z, radius) {
+    if (Math.hypot(x, z) > walkableRadius() - radius) return true
+    for (const c of nearby(x, z, radius)) {
+      if (c.type === 'circle' ? Math.hypot(x - c.x, z - c.z) < radius + c.r : distanceToBox(c, x, z) < radius) return true
+    }
+    return false
+  }
+
+  return { add, remove, resolve, addFloor, removeFloor, floorHeight, blocked }
+}
+
+// 點到方形的距離（在方形裡面是 0）
+function distanceToBox(c, x, z) {
+  const dx = x - c.x
+  const dz = z - c.z
+  const lx = Math.abs(dx * c.cos - dz * c.sin) - c.halfWidth
+  const lz = Math.abs(dx * c.sin + dz * c.cos) - c.halfDepth
+  return Math.hypot(Math.max(0, lx), Math.max(0, lz))
 }
 
 function pushOutOfCircle(p, radius, c) {

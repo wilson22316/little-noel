@@ -1,12 +1,16 @@
 // 世界的座標約定與地點位置
 // 方位角：度數，0 = 北、順時針；場景座標：北 = -Z、東 = +X
+import { outerConfig } from '../config/outer.js'
 import { townConfig } from '../config/town.js'
 import { worldConfig } from '../config/world.js'
-import { getPlace } from '../data/places.js'
+import { getPlace, places } from '../data/places.js'
 
 const DEGREES_PER_TURN = 360
+const DEGREES_TO_RADIANS = Math.PI / 180
 // 蓋在放射路上的建築（spec 2.2：郵局在北、薑餅屋在南）：地點 id → town.js 裡這棟建築的設定
 const ROAD_BUILDINGS = { 'post-office': 'postOffice', gingerbread: 'gingerbread' }
+// 外圈區域（spec 2.2）：地點 id → outer.js 裡這一區的設定
+const OUTER_ZONES = { ski: 'ski', park: 'park', 'tree-farm': 'treeFarm', 'lake-cabin': 'lakeCabin', harbor: 'harbor' }
 
 /** 方位角（度）＋半徑 → 場景座標 { x, z } */
 export function polarToXZ(radius, bearingDeg) {
@@ -20,9 +24,54 @@ export function bearingOf(x, z) {
   return (deg + DEGREES_PER_TURN) % DEGREES_PER_TURN
 }
 
-/** 地點（places.js 的一筆）在場景裡的位置：所在圈的半徑＋方位角 */
+/** 地點離中心多遠：places.js 有寫 radius 就用它（例如靠海的港口），不然用所在圈的半徑 */
+export function placeRadius(place) {
+  return place.radius ?? worldConfig.ringRadius[place.ring]
+}
+
+/** 地點（places.js 的一筆）在場景裡的位置：離中心的距離＋方位角 */
 export function placePosition(place) {
-  return polarToXZ(worldConfig.ringRadius[place.ring], place.angle)
+  return polarToXZ(placeRadius(place), place.angle)
+}
+
+/** 已經蓋好的地點（phase 不超過 builtPhase） */
+export function isBuilt(place) {
+  return place.phase <= worldConfig.builtPhase
+}
+
+/**
+ * 外圈區域自己的座標系 { x, z, ry }：原點在地點的位置，+Z 朝向中心（同 facingCenter，深度 0）
+ * 區域裡的東西用這個座標放（builder.begin(frame)、placeColliders(…, frame)）
+ */
+export function placeFrame(place) {
+  return facingCenter(placeRadius(place), place.angle, 0)
+}
+
+/** 座標系（{ x, z, ry }）裡的一點 → 世界座標 { x, z }（同 three.js 繞 Y 軸旋轉） */
+export function frameToWorld(frame, x, z) {
+  const cos = Math.cos(frame.ry)
+  const sin = Math.sin(frame.ry)
+  return { x: frame.x + x * cos + z * sin, z: frame.z - x * sin + z * cos }
+}
+
+/** facing（度，0 = 朝座標系的 +Z、90 = 朝 +X）→ 繞 Y 軸的弧度（同 three.js 的 rotation.y） */
+export function facingToRy(facing) {
+  return facing * DEGREES_TO_RADIANS
+}
+
+/** 已經蓋好的外圈區域：[{ place, settings（outer.js 裡這一區）, frame }] */
+export function builtOuterZones() {
+  return places
+    .filter((place) => OUTER_ZONES[place.id] && isBuilt(place))
+    .map((place) => ({ place, settings: outerConfig[OUTER_ZONES[place.id]], frame: placeFrame(place) }))
+}
+
+/**
+ * 從第 3 圈接到外圈各區的支路：[{ bearing, from, to }]（from、to 是離中心的距離，終點在區域的原點）
+ * 只算已經蓋好的地點
+ */
+export function outerSpurs() {
+  return builtOuterZones().map(({ place }) => ({ bearing: place.angle, from: outerConfig.spur.from, to: placeRadius(place) }))
 }
 
 /**
@@ -39,12 +88,12 @@ export function facingCenter(frontRadius, bearingDeg, depth) {
  * @returns {{ bearing: number, from: number, to: number }[]} from、to 是離中心的距離
  */
 export function radialRoadBreaks() {
-  const { radialRoads, ringRadius, builtPhase } = worldConfig
+  const { radialRoads, ringRadius } = worldConfig
   const breaks = []
   for (const [id, key] of Object.entries(ROAD_BUILDINGS)) {
     const place = getPlace(id)
     const building = townConfig[key]
-    if (!building || place.phase > builtPhase || !radialRoads.bearings.includes(place.angle)) continue
+    if (!building || !isBuilt(place) || !radialRoads.bearings.includes(place.angle)) continue
     const front = ringRadius[place.ring]
     breaks.push({ bearing: place.angle, from: front, to: front + building.depth })
   }
@@ -53,11 +102,11 @@ export function radialRoadBreaks() {
 
 /** 起點與傳送落點：{ x, z, heading }（heading 為方位角，度） */
 export function spawnPoint(place) {
-  const { spawn, ringRadius } = worldConfig
+  const { spawn } = worldConfig
   if (place.ring === 'center') {
     // 站在中心地點的 angle 方向，面向中心
     return { ...polarToXZ(spawn.centerRadius, place.angle), heading: (place.angle + DEGREES_PER_TURN / 2) % DEGREES_PER_TURN }
   }
-  // 站在建築正面往中心 inset 公尺，面向建築
-  return { ...polarToXZ(ringRadius[place.ring] - spawn.inset, place.angle), heading: place.angle }
+  // 站在建築正面（外圈：區域的原點）往中心 inset 公尺，面向建築
+  return { ...polarToXZ(placeRadius(place) - spawn.inset, place.angle), heading: place.angle }
 }

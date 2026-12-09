@@ -101,5 +101,7 @@ export const playerConfig = {
     idleBreath: 0.012, // 站著時身體微微起伏（公尺）
     idleBreathSpeed: 2, // 站著時起伏的速度（弧度/秒）
     settleRate: 10, // 停下時手腳回到原位的速度（每秒）
+    // 騎交通工具（階段 4）：坐著時大腿往前抬、手往前伸（握方向盤、韁繩）；站在雪橇上時手往前握把手（弧度，往前為負）
+    ride: { sitLegs: -1.45, sitArms: -0.9, standArms: -0.75 },
   },
 }

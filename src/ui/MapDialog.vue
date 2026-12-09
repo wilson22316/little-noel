@@ -2,6 +2,7 @@
 // 全島地圖（spec 6）：玩家的位置與面向、已蓋好的地點（英文名＋中文小字），點地名傳送
 // 示意比例：世界的半徑在環狀路、海岸線之間分段換算（ui.js 的 map），市區放大，地名才不會擠在一起
 import { computed } from 'vue'
+import { outerConfig } from '../config/outer.js'
 import { uiConfig } from '../config/ui.js'
 import { worldConfig } from '../config/world.js'
 import { places } from '../data/places.js'
@@ -49,11 +50,20 @@ const spokes = radialRoads.bearings.map((bearing) => ({
 }))
 const plazaRadius = mapRadius(worldConfig.plazaRadius)
 
-// 已經蓋好的地點（phase 不超過 builtPhase）
-const labels = places
-  .filter((place) => place.phase <= worldConfig.builtPhase)
+// 已經蓋好的地點（phase 不超過 builtPhase）；離中心的距離：places.js 有寫 radius 就用它，不然用所在圈的半徑
+const built = places.filter((place) => place.phase <= worldConfig.builtPhase)
+const placeRadius = (place) => place.radius ?? worldConfig.ringRadius[place.ring]
+// 外圈區域的支路：從第 3 圈接到區域
+const outerSpurs = built
+  .filter((place) => place.ring === 'outer')
+  .map((place) => ({
+    from: toMap(place.angle, mapRadius(outerConfig.spur.from)),
+    to: toMap(place.angle, mapRadius(placeRadius(place))),
+  }))
+
+const labels = built
   .map((place) => {
-    const at = toMap(place.angle, mapRadius(worldConfig.ringRadius[place.ring]))
+    const at = toMap(place.angle, mapRadius(placeRadius(place)))
     const side = map.labelSide[place.id] ?? 'below'
     return { id: place.id, name: place.name, nameZh: place.nameZh, side, ...at, left: percent(at.x), top: percent(at.y) }
   })
@@ -89,6 +99,16 @@ function teleport(placeId) {
           :x2="spoke.to.x"
           :y2="spoke.to.y"
           :stroke-width="map.roadWidth"
+        />
+        <line
+          v-for="(spur, i) in outerSpurs"
+          :key="`spur-${i}`"
+          class="road"
+          :x1="spur.from.x"
+          :y1="spur.from.y"
+          :x2="spur.to.x"
+          :y2="spur.to.y"
+          :stroke-width="map.spurWidth"
         />
         <circle class="plaza" :r="plazaRadius" />
         <circle v-for="label in labels" :key="label.id" class="marker" :cx="label.x" :cy="label.y" :r="map.markerRadius" />

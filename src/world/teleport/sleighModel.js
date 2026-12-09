@@ -1,6 +1,8 @@
 // 聖誕老人雪橇的外觀（傳送動畫，spec 5）：紅色雪橇身、金色滑板、前面一盞燈、兩隻在空中奔跑的馴鹿，聖誕老人坐在上面揮手
 // 之後可以整個換成 Blender 模型（roadmap 階段 6）；飛行路線由 arrival.js 控制 object 的位置和方向
-// 介面：createSleighModel() → { object（原點在滑板底部中間、正面朝 +Z）, cargo（放禮物袋的位置，自己的座標）, update(elapsed), dispose() }
+// 介面：createSleighModel({ santa }) → { object（原點在滑板底部中間、正面朝 +Z）, cargo（放禮物袋的位置，自己的座標）,
+//   seat（座位上坐的位置，自己的座標）, update(elapsed, intensity), dispose() }
+// 飛天馴鹿雪橇（交通工具，階段 4）也用這個外觀：santa: false 時座位空著給玩家坐，韁繩綁在前面的擋板上
 import * as THREE from 'three'
 import { teleportConfig } from '../../config/teleport.js'
 import { createBuilder } from '../buildings/kit.js'
@@ -73,7 +75,11 @@ const DEER_PARTS = [
   { shape: 'sphere', r: 0.04, color: 'bells', at: { x: 0.12, y: 0.12, z: 0.6 } },
 ]
 
-export function createSleighModel() {
+/**
+ * @param {object} [options]
+ * @param {boolean} [options.santa] 座位上有沒有聖誕老人
+ */
+export function createSleighModel({ santa: withSanta = true } = {}) {
   const s = teleportConfig.sleigh
   const c = s.colors
   const L = s.length
@@ -135,10 +141,11 @@ export function createSleighModel() {
   for (const side of [-1, 1]) {
     addRod(builder, new THREE.Vector3(side * runnerX, SHAFT.y, L / 2), new THREE.Vector3(side * r.spacing * SHAFT.meet, SHAFT.y, deerZ), SHAFT, c.trim)
   }
-  const santa = createSantaModel()
+  const santa = withSanta ? createSantaModel() : null
   const seat = new THREE.Vector3(0, seatY + SEAT.height, s.seat.z)
-  santa.object.position.copy(seat)
-  const hand = santa.reinsHand.clone().add(seat)
+  santa?.object.position.copy(seat)
+  // 韁繩：聖誕老人的手上；沒有聖誕老人時綁在前面的擋板上
+  const hand = santa ? santa.reinsHand.clone().add(seat) : new THREE.Vector3(0, s.bodyLift + s.height * DASH.y, L * DASH.z)
   for (const spot of deerSpots) {
     addRod(builder, hand, new THREE.Vector3(spot.x, spot.y + DEER_HEAD.y * k, spot.z + DEER_HEAD.z * k), REIN, c.harness)
   }
@@ -154,23 +161,25 @@ export function createSleighModel() {
   })
 
   const object = new THREE.Group()
-  object.add(built.object, santa.object, ...deer.map((d) => d.built.object))
+  object.add(built.object, ...deer.map((d) => d.built.object))
+  if (santa) object.add(santa.object)
 
   return {
     object,
     cargo: new THREE.Vector3(0, s.bodyLift + s.cargo.y, s.cargo.z),
-    /** 每格：馴鹿奔跑、聖誕老人揮手 */
-    update(elapsed) {
-      santa.update(elapsed)
+    seat,
+    /** 每格：馴鹿奔跑、聖誕老人揮手；intensity 是奔跑的程度（0 = 停在地上站著、1 = 在空中奔跑） */
+    update(elapsed, intensity = 1) {
+      santa?.update(elapsed)
       for (const d of deer) {
         const t = elapsed * r.bobSpeed + d.phase
-        d.built.object.position.y = d.spot.y + Math.sin(t) * r.bob
-        d.built.object.rotation.x = Math.cos(t) * r.pitch
+        d.built.object.position.y = d.spot.y - (1 - intensity) * r.standDrop + Math.sin(t) * r.bob * intensity
+        d.built.object.rotation.x = Math.cos(t) * r.pitch * intensity
       }
     },
     dispose() {
       built.dispose()
-      santa.dispose()
+      santa?.dispose()
       for (const d of deer) d.built.dispose()
     },
   }

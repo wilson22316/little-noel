@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import ControlsHint from './ui/ControlsHint.vue'
 import FadeOverlay from './ui/FadeOverlay.vue'
+import InteractButton from './ui/InteractButton.vue'
 import Joystick from './ui/Joystick.vue'
 import MapDialog from './ui/MapDialog.vue'
 import SettingsDialog from './ui/SettingsDialog.vue'
@@ -18,6 +19,7 @@ const panel = ref(null) // 打開的彈窗：'map'／'settings'／null
   <ControlsHint />
   <Joystick />
   <div class="corner bottom-right">
+    <InteractButton />
     <button type="button" class="ui-button" @click="panel = 'map'">地圖</button>
     <ViewToggle />
   </div>
@@ -27,7 +29,7 @@ const panel = ref(null) // 打開的彈窗：'map'／'settings'／null
 </template>
 
 <style scoped>
-/* 右下角：地圖按鈕、視角切換 */
+/* 右下角：互動按鈕（上車、下車…）、地圖按鈕、視角切換 */
 .corner {
   position: fixed;
   display: flex;

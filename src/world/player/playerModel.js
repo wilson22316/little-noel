@@ -94,11 +94,22 @@ export function createPlayerModel(outfitId = playerConfig.defaultOutfit) {
   /**
    * 依移動速度擺動手腳
    * @param {number} dt 秒
-   * @param {{ speed: number, runAmount: number }} motion speed：公尺/秒；runAmount：0 走～1 跑
+   * @param {{ speed: number, runAmount: number, pose?: string }} motion speed：公尺/秒；runAmount：0 走～1 跑；
+   *   pose：騎交通工具時的姿勢（'sit' 坐著、'stand' 站著握把手），沒給就是走路
    */
-  function update(dt, { speed, runAmount }) {
+  function update(dt, { speed, runAmount, pose }) {
     const m = playerConfig.motion
     time += dt
+    if (pose) {
+      const sitting = pose === 'sit'
+      const breath = Math.sin(time * m.idleBreathSpeed) * m.idleBreath
+      for (const leg of legs) leg.rotation.x = sitting ? m.ride.sitLegs : 0
+      for (const arm of arms) arm.rotation.x = sitting ? m.ride.sitArms : m.ride.standArms
+      body.position.y = s.legLength + breath / scaled.scale.y
+      body.rotation.x = 0
+      swing = 0
+      return
+    }
     phase += ((speed * dt) / m.strideLength) * Math.PI
     const moving = speed > 0
     const targetSwing = moving ? m.walkSwing + (m.runSwing - m.walkSwing) * runAmount : 0
@@ -125,7 +136,13 @@ export function createPlayerModel(outfitId = playerConfig.defaultOutfit) {
     })
   }
 
-  return { object: root, update, dispose }
+  return {
+    object: root,
+    update,
+    dispose,
+    /** 髖部離腳底多高（公尺）：坐上交通工具時，髖部對齊座位 */
+    hipHeight: s.legLength * scaled.scale.y,
+  }
 }
 
 // 冬裝的毛帽：半球形、頂端一顆毛球

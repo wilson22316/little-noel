@@ -7,6 +7,7 @@ export const inputConfig = {
     left: ['KeyA', 'ArrowLeft'],
     right: ['KeyD', 'ArrowRight'],
     toggleView: ['KeyV'], // 切換第一／第三人稱
+    interact: ['KeyE'], // 互動（上車、下車；畫面上出現按鈕時才有作用）
   },
   mouseSensitivity: 0.25, // 滑鼠拖曳：每移動 1 像素轉幾度
   touchSensitivity: 0.3, // 手機拖曳：每移動 1 像素轉幾度

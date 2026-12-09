@@ -1,5 +1,5 @@
 // 電腦與手機的操作輸入（spec 4.2）
-// 鍵盤：移動、切換視角；滑鼠拖曳：轉視角；滑鼠滾輪（觸控板捏合）：縮放
+// 鍵盤：移動、切換視角、互動；滑鼠拖曳：轉視角；滑鼠滾輪（觸控板捏合）：縮放
 // 手機右半邊：一指拖曳轉視角、兩指捏合縮放
 // 手機搖桿是 Vue 元件，數值透過 player store 傳進來
 import { inputConfig } from '../config/input.js'
@@ -8,7 +8,7 @@ const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']
 const PIXELS_PER_NOTCH = 100 // 一般滑鼠的滾輪滾一格約 100 像素
 const PIXELS_PER_LINE = 16 // 有些瀏覽器的滾輪以「行」為單位（deltaMode 1）
 
-export function createInput({ canvas, onToggleView }) {
+export function createInput({ canvas, onToggleView, onInteract }) {
   const pressed = new Set()
   const look = { dx: 0, dy: 0 } // 這一格畫面累積的拖曳量（度）
   const zoom = { notches: 0, scale: 1 } // 這一格畫面累積的縮放：滾輪格數（正的是拉遠）、捏合的距離倍數
@@ -25,6 +25,10 @@ export function createInput({ canvas, onToggleView }) {
     if (event.target?.closest?.('dialog')) return // 地圖、設定等彈窗打開時，按鍵不移動角色
     if (isBound('toggleView', event.code)) {
       if (!event.repeat) onToggleView()
+      return
+    }
+    if (isBound('interact', event.code)) {
+      if (!event.repeat) onInteract()
       return
     }
     pressed.add(event.code)

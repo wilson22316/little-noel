@@ -5,24 +5,28 @@ import { cameraConfig } from '../config/camera.js'
 import { characterConfig } from '../config/characters.js'
 import { interiorConfig } from '../config/interiors.js'
 import { movementConfig } from '../config/movement.js'
+import { outerConfig } from '../config/outer.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
 import { styleConfig } from '../config/style.js'
 import { teleportConfig } from '../config/teleport.js'
 import { timeConfig } from '../config/time.js'
 import { townConfig } from '../config/town.js'
+import { vehicleConfig } from '../config/vehicles.js'
 import { worldConfig } from '../config/world.js'
 import { getPlace } from '../data/places.js'
 import { createCameraRig } from './cameraRig.js'
 import { createCollisionWorld } from './collision.js'
 import { createEntrances } from './entrances.js'
 import { createForest } from './forest.js'
+import { refreshGround } from './ground.js'
 import { createInput } from './input.js'
+import { createInteractions } from './interactions.js'
 import { createIsland } from './island.js'
 import { spawnPoint } from './layout.js'
 import { applySurfaceStyle } from './materials.js'
 import { setNightAmount } from './nightGlow.js'
-import { createPlayerController } from './player/playerController.js'
+import { angleDifference, createPlayerController } from './player/playerController.js'
 import { createPlayerModel } from './player/playerModel.js'
 import { createPaperPost, EFFECTS_LAYER } from './postprocess/paperPost.js'
 import { createRoads } from './roads.js'
@@ -30,12 +34,14 @@ import { createSky } from './sky.js'
 import { createSnow } from './snow.js'
 import { createStreetLights } from './streetLights.js'
 import { createTimeOfDay } from './timeOfDay.js'
+import { createVehicles } from './vehicles/vehicles.js'
 import { createZoneLoader } from './zoneLoader.js'
 
 const DEGREES_PER_TURN = 360
 const DEGREES_TO_RADIANS = Math.PI / 180
 const RADIANS_TO_DEGREES = 180 / Math.PI
 const NO_MOVE = { direction: null, source: 'keys', amount: 0 }
+const NO_DRIVE = { throttle: 0, steer: 0 }
 
 /**
  * 建立 3D 世界
@@ -76,6 +82,7 @@ export function createWorld({ canvas, stores }) {
   const collision = createCollisionWorld()
   let forestColliders = []
   function rebuildTerrain() {
+    refreshGround() // 外圈區域的空地、雪山、湖跟著設定重算
     island.build()
     forest.build()
     for (const c of forestColliders) collision.remove(c)
@@ -100,7 +107,7 @@ export function createWorld({ canvas, stores }) {
   let appliedOutfit = stores.settings.outfit
   scene.add(playerModel.object)
   function rebuildPlayerModel() {
-    scene.remove(playerModel.object)
+    playerModel.object.removeFromParent() // 騎乘中是交通工具的子物件
     playerModel.dispose()
     appliedOutfit = stores.settings.outfit
     playerModel = createPlayerModel(appliedOutfit)
@@ -108,7 +115,21 @@ export function createWorld({ canvas, stores }) {
   }
   const player = createPlayerController({ collision })
   const cameraRig = createCameraRig(camera)
-  const input = createInput({ canvas, onToggleView: () => stores.player.toggleView() })
+  let interactPending = false // 按了 E：下一格畫面再做（和互動按鈕一樣在 updatePlayer 處理）
+  const input = createInput({ canvas, onToggleView: () => stores.player.toggleView(), onInteract: () => (interactPending = true) })
+
+  // 互動提示（spec 4.6）：上車、下車；階段 5 的互動也加在這裡
+  const interactions = createInteractions({ store: stores.world })
+  // 交通工具（spec 4.5）：外觀靠近才載入；駕駛中玩家的位置跟著交通工具
+  const vehicles = createVehicles({
+    scene,
+    collision,
+    entrances,
+    interactions,
+    heightAt: player.heightAt,
+    loadNear: (x, z) => zones.loadNear(x, z),
+  })
+  let vehicleHeading = null // 上一格交通工具的方向（鏡頭跟著轉）
 
   /**
    * 把玩家放到某個地點的落點：可以進去的建築（入口已經載入）落在大門正前方、面向大門，其他照 spawnPoint
@@ -195,6 +216,7 @@ export function createWorld({ canvas, stores }) {
       const mode = stores.settings.teleportAnimation
       const ready = mode === 'skip' ? null : loadArrival().catch((error) => console.error('傳送動畫載入失敗：', error))
       await fadeTo(1)
+      vehicles.reset() // 傳送時自動下車，交通工具回到停放處
       const spot = await arriveAt(target)
       target = queued
       if (target) continue
@@ -223,14 +245,15 @@ export function createWorld({ canvas, stores }) {
 
   // 每一部分依賴哪些 config：開發面板改了某個 config，只重新套用用到它的部分
   const parts = [
-    { configs: [worldConfig, styleConfig], apply: rebuildTerrain },
-    { configs: [worldConfig, styleConfig, townConfig], apply: roads.build }, // 放射路在郵局、薑餅屋那段斷開（看建築的深度）
-    { configs: [townConfig, worldConfig, styleConfig, interiorConfig], apply: rebuildTown },
+    { configs: [worldConfig, styleConfig, outerConfig], apply: rebuildTerrain },
+    { configs: [worldConfig, styleConfig, townConfig, outerConfig], apply: roads.build }, // 放射路在郵局、薑餅屋那段斷開（看建築的深度）；外圈的支路
+    { configs: [townConfig, worldConfig, styleConfig, interiorConfig, outerConfig], apply: rebuildTown },
     { configs: [styleConfig], apply: () => (sky.applyStyle(), applySurfaceStyle()) },
     { configs: [timeConfig], apply: () => time.apply() },
     { configs: [cameraConfig], apply: applyCamera },
     { configs: [playerConfig], apply: rebuildPlayerModel },
     { configs: [characterConfig, playerConfig, worldConfig], apply: buildTownsfolk }, // 路人用玩家的比例、世界的種子和環狀路
+    { configs: [vehicleConfig, teleportConfig, worldConfig, outerConfig], apply: () => vehicles.applyConfig() }, // 飛天雪橇的外觀在傳送設定；地形變了要重新放到地上
     { configs: [worldConfig, styleConfig], apply: snow.build },
     { configs: [renderConfig], apply: applyQuality }, // 要在雪之後：雪量看畫質
   ]
@@ -300,6 +323,10 @@ export function createWorld({ canvas, stores }) {
     }
     if (stores.settings.outfit !== appliedOutfit) rebuildPlayerModel() // 換裝
     cameraRig.setView(stores.player.view)
+    if (stores.player.interactRequest) {
+      stores.player.interactRequest = false
+      interactPending = true
+    }
     const target = stores.player.teleportTarget
     if (target) {
       stores.player.teleportTarget = null
@@ -330,6 +357,14 @@ export function createWorld({ canvas, stores }) {
     return { direction: { x: x / length, z: z / length }, source, amount: stickAmount }
   }
 
+  // 駕駛的輸入：前後是油門（往後是煞車、倒車）、左右是轉向；手機搖桿優先
+  function readDriving() {
+    const stick = stores.player.stick
+    if (Math.hypot(stick.x, stick.y) > movementConfig.stickDeadZone) return { throttle: stick.y, steer: stick.x }
+    const keys = input.keyboardVector()
+    return { throttle: Math.sign(keys.y), steer: Math.sign(keys.x) } // 鍵盤斜著按也是油門、方向盤都到底
+  }
+
   let indoors = null // 玩家在哪個地點的屋裡（places.js 的 id），屋外是 null
   function updatePlayer(dt, elapsed) {
     // 傳送動畫播放中、傳送途中全黑時不能動（才不會離開動畫的落點）：拖曳、縮放照樣讀出來但丟掉，才不會累積到播完
@@ -340,10 +375,28 @@ export function createWorld({ canvas, stores }) {
       cameraRig.rotate(look.dx, look.dy)
       cameraRig.zoom(zoom.notches, zoom.scale)
     }
+    if (interactPending) {
+      interactPending = false
+      if (!locked) interactions.trigger()
+    }
 
-    const move = locked ? NO_MOVE : readMovement()
-    player.update(dt, { ...move, autoRun: stores.settings.autoRun, indoors: indoors !== null })
-    if (cameraRig.view === 'first') player.heading = cameraRig.yaw // 第一人稱：身體面向視線
+    // 交通工具：駕駛中玩家跟著交通工具（腳底的位置），下車時站到旁邊
+    vehicles.update(dt, { player: player.position, controls: locked ? NO_DRIVE : readDriving(), elapsed, hipHeight: playerModel.hipHeight })
+    const exit = vehicles.takeExit()
+    if (exit) player.placeAt(exit.x, exit.z, exit.heading)
+    const drive = vehicles.driving
+    if (drive) {
+      player.position.copy(drive.position)
+      player.heading = drive.heading
+      if (vehicleHeading !== null) cameraRig.yaw += angleDifference(vehicleHeading, drive.heading) // 鏡頭跟著交通工具轉
+    } else {
+      const move = locked ? NO_MOVE : readMovement()
+      player.update(dt, { ...move, autoRun: stores.settings.autoRun, indoors: indoors !== null })
+      if (cameraRig.view === 'first') player.heading = cameraRig.yaw // 第一人稱：身體面向視線
+    }
+    vehicleHeading = drive?.heading ?? null
+    interactions.update(player.position, locked ? null : vehicles.interaction)
+    stores.world.driving = drive?.id ?? null
 
     // 進出室內（spec 7）：外殼和室內的顯示、燈光、下雪
     const place = entrances.update(player.position, dt, elapsed, { firstPerson: cameraRig.view === 'first' })
@@ -354,14 +407,25 @@ export function createWorld({ canvas, stores }) {
       snow.object.visible = place === null
     }
 
-    playerModel.object.position.copy(player.position)
-    playerModel.object.rotation.y = Math.PI - player.heading // 外觀面向 +Z，換成方位角
-    playerModel.update(dt, { speed: player.speed, runAmount: player.runAmount })
+    if (drive && vehicles.placeRider(playerModel.object)) {
+      playerModel.update(dt, { speed: 0, runAmount: 0, pose: drive.pose }) // 外觀放在座位上，跟著交通工具傾斜
+    } else {
+      if (playerModel.object.parent !== scene) scene.add(playerModel.object) // 剛下車：從交通工具拿回來
+      playerModel.object.position.copy(player.position)
+      playerModel.object.rotation.y = Math.PI - player.heading // 外觀面向 +Z，換成方位角
+      playerModel.update(dt, { speed: player.speed, runAmount: player.runAmount })
+    }
 
-    // 第三人稱：往前走時鏡頭慢慢轉到角色後方（拖曳中、橫走、往回走時不轉）
-    const forwardness = Math.max(0, Math.cos(player.heading - cameraRig.yaw))
-    const followAmount = input.dragging ? 0 : Math.min(1, player.speed / movementConfig.walkSpeed) * forwardness
-    cameraRig.update(dt, player, { followAmount, limit: entrances.limitCamera })
+    // 第三人稱：往前走（開）時鏡頭慢慢轉到角色（交通工具）後方（拖曳中、橫走、往回走、倒車時不轉）
+    const speed = drive ? Math.max(0, drive.speed) : player.speed
+    const forwardness = drive ? 1 : Math.max(0, Math.cos(player.heading - cameraRig.yaw))
+    const followAmount = input.dragging ? 0 : Math.min(1, speed / movementConfig.walkSpeed) * forwardness
+    cameraRig.update(dt, player, {
+      followAmount,
+      limit: entrances.limitCamera,
+      extraDistance: drive?.camera.extraDistance ?? 0,
+      targetHeight: drive?.camera.targetHeight,
+    })
     // 第一人稱不畫自己；第三人稱的鏡頭被牆擋到太靠近角色時也不畫
     playerModel.object.visible = cameraRig.view === 'third' && cameraRig.distance > cameraConfig.thirdPerson.hidePlayerWithin
     // 傳送動畫：接手鏡頭和玩家外觀（袋子裡不畫、跳出來的弧線）
@@ -413,6 +477,8 @@ export function createWorld({ canvas, stores }) {
       post,
       player,
       cameraRig,
+      vehicles,
+      interactions,
       placePlayerAt,
       render,
       getArrival: () => arrival, // 傳送動畫（載入後才有）

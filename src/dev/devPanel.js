@@ -6,12 +6,14 @@ import { characterConfig } from '../config/characters.js'
 import { inputConfig } from '../config/input.js'
 import { interiorConfig } from '../config/interiors.js'
 import { movementConfig } from '../config/movement.js'
+import { outerConfig } from '../config/outer.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
 import { styleConfig } from '../config/style.js'
 import { teleportConfig } from '../config/teleport.js'
 import { timeConfig } from '../config/time.js'
 import { townConfig } from '../config/town.js'
+import { vehicleConfig } from '../config/vehicles.js'
 import { worldConfig } from '../config/world.js'
 
 // 面板上的分組：資料夾名稱 → config
@@ -24,6 +26,8 @@ const groups = {
   角色: characterConfig,
   世界: worldConfig,
   小鎮: townConfig,
+  外圈: outerConfig,
+  交通工具: vehicleConfig,
   室內: interiorConfig,
   風格: styleConfig,
   日夜: timeConfig,

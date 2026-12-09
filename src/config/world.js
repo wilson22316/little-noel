@@ -1,7 +1,7 @@
 // 世界的尺寸與配置（單位：公尺；方位角用度數，0 = 北、順時針）
 export const worldConfig = {
   seed: 20261224, // 固定亂數種子：每次產生的島都一樣
-  builtPhase: 3, // 目前做到第幾階段：地圖與傳送只列出 phase 不超過這個值的地點
+  builtPhase: 4, // 目前做到第幾階段：地圖與傳送只列出 phase 不超過這個值的地點
 
   // 島與海（spec 2.1）：島＋一圈海做成一個圓盤，海的最外圈融進背景色
   islandRadius: 300, // 島的半徑＝海岸線
@@ -42,7 +42,7 @@ export const worldConfig = {
     to: 176, // 接到第 3 圈
   },
 
-  // 各圈地點（建築正面）所在的半徑：地點位置＝這個半徑＋places.js 的方位角
+  // 各圈地點（建築正面；外圈是區域的原點）所在的半徑：地點位置＝這個半徑＋places.js 的方位角（places.js 寫了 radius 就用它）
   ringRadius: { center: 0, inner: 40, middle: 90, outer: 232 },
 
   // 起點與傳送落點：落在地點正前方（靠中心那一側），面向地點；傳送動畫在 teleport.js
@@ -68,7 +68,7 @@ export const worldConfig = {
     nearFade: { from: 1.5, to: 4 }, // 離鏡頭太近的雪花淡出（公尺），才不會變成擋住畫面的大白點
   },
 
-  // 外圈松樹林（階段 1 的佔位）
+  // 外圈松樹林（外圈區域的空地和支路不長樹，見 outer.js）
   forest: {
     innerRadius: 184, // 樹林範圍
     outerRadius: 280,

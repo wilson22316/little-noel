@@ -31,6 +31,7 @@ export function createEntrances({ scene, collision }) {
   const modules = new Map() // 地點 → 室內模組的 Promise
   const entries = new Map() // 入口 → 狀態
   let inside = null // 玩家在哪個入口的屋裡
+  let blocked = false // 駕駛交通工具中：每棟建築整棟擋住（不能開進室內）
   let shown = null // 顯示哪個入口的室內（第一人稱時比 inside 早一點切換，見 update）
 
   function toLocal(entry, x, z) {
@@ -55,12 +56,27 @@ export function createEntrances({ scene, collision }) {
     entry.doorZ = entrance.at.z - x * entry.sin + z * entry.cos
     for (const c of entry.colliders) collision.add(c)
     entries.set(entrance, entry)
+    if (blocked) block(entry)
+  }
+
+  // 整棟擋住：外殼範圍的方形碰撞物
+  function block(entry) {
+    const { at, bounds } = entry.entrance
+    entry.blocker = { type: 'box', x: at.x, z: at.z, halfWidth: bounds.halfWidth, halfDepth: bounds.halfDepth, rotation: at.ry }
+    collision.add(entry.blocker)
+  }
+
+  function unblock(entry) {
+    if (!entry.blocker) return
+    collision.remove(entry.blocker)
+    entry.blocker = null
   }
 
   function remove(entrance) {
     const entry = entries.get(entrance)
     if (!entry) return
     entries.delete(entrance)
+    unblock(entry)
     for (const c of entry.colliders) collision.remove(c)
     for (const f of entry.floors) collision.removeFloor(f)
     if (entry.interior) {
@@ -198,7 +214,27 @@ export function createEntrances({ scene, collision }) {
     return null
   }
 
-  return { add, remove, update, limitCamera, doorFront }
+  /** 駕駛交通工具時整棟擋住（true）、下車後拿掉（false） */
+  function setBlocked(value) {
+    if (value === blocked) return
+    blocked = value
+    for (const entry of entries.values()) {
+      if (blocked) block(entry)
+      else unblock(entry)
+    }
+  }
+
+  /** (x, z) 在某棟可以進去的建築範圍裡（下車、降落時避開） */
+  function isInsideBuilding(x, z) {
+    for (const entry of entries.values()) {
+      const local = toLocal(entry, x, z)
+      const b = entry.entrance.bounds
+      if (Math.abs(local.x) <= b.halfWidth && Math.abs(local.z) <= b.halfDepth) return true
+    }
+    return false
+  }
+
+  return { add, remove, update, limitCamera, doorFront, setBlocked, isInsideBuilding }
 }
 
 function contains(box, point) {

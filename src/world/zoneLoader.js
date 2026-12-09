@@ -1,10 +1,13 @@
 // 分區懶載入（CLAUDE.md、spec 14）：每一區的模型用動態 import() 分開打包，
 // 玩家靠近（或傳送前）才載入；載入後放進場景、加上碰撞、地板和可以進去的建築
+// 只載入已經蓋好的地點（phase 不超過 builtPhase）
+import { outerConfig } from '../config/outer.js'
 import { townConfig } from '../config/town.js'
 import { getPlace } from '../data/places.js'
-import { placePosition } from './layout.js'
+import { isBuilt, placePosition } from './layout.js'
 
 // 區域清單：places 是這一區包含的地點（用來算距離），load 載入區域模組（模組要匯出 createZone()）
+// distance：離地點多近就載入（沒寫就是 townConfig.zoneLoadDistance）；大型地標從整座島都看得到（spec 2.5）
 const zoneList = [
   { places: ['tree-plaza'], load: () => import('./zones/plaza.js') },
   { places: ['gift-shop', 'sweets', 'cocoa'], load: () => import('./zones/innerShops.js') },
@@ -12,6 +15,12 @@ const zoneList = [
   { places: ['bakery'], load: () => import('./zones/bakery.js') },
   { places: ['post-office'], load: () => import('./zones/postOffice.js') },
   { places: ['gingerbread'], load: () => import('./zones/gingerbread.js') },
+  { places: ['ski'], load: () => import('./zones/skiSlopes.js'), distance: () => outerConfig.zoneLoadDistance },
+  { places: ['park'], load: () => import('./zones/twinklePark.js'), distance: () => outerConfig.zoneLoadDistance },
+  { places: ['park'], load: () => import('./zones/ferrisWheel.js'), distance: () => outerConfig.landmarkLoadDistance },
+  { places: ['tree-farm'], load: () => import('./zones/treeFarm.js'), distance: () => outerConfig.zoneLoadDistance },
+  { places: ['lake-cabin'], load: () => import('./zones/lakeCabin.js'), distance: () => outerConfig.zoneLoadDistance },
+  { places: ['harbor'], load: () => import('./zones/hollyHarbor.js'), distance: () => outerConfig.zoneLoadDistance },
 ]
 
 /**
@@ -64,7 +73,8 @@ export function createZoneLoader({ scene, collision, entrances }) {
     return requests.get(entry)
   }
 
-  const isNear = (entry, x, z) => distanceTo(entry, x, z) < townConfig.zoneLoadDistance
+  const isNear = (entry, x, z) =>
+    entry.places.some((id) => isBuilt(getPlace(id))) && distanceTo(entry, x, z) < (entry.distance?.() ?? townConfig.zoneLoadDistance)
 
   return {
     /** 每一格：開始載入靠近玩家的區域，並更新已載入區域的動畫 */

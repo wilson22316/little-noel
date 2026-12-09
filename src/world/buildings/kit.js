@@ -258,7 +258,25 @@ export function paintStripes(geometry, colors, stripeOf) {
   return result
 }
 
+/** 從 from 到 to（THREE.Vector3）的圓柱：纜繩、支架這類斜的細桿 */
+export function addRod(builder, from, to, { radius, sides }, color) {
+  const direction = to.clone().sub(from)
+  const turn = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize()))
+  const middle = from.clone().add(to).divideScalar(2)
+  builder.solid(new THREE.CylinderGeometry(radius, radius, direction.length(), sides), color, { x: middle.x, y: middle.y, z: middle.z, rx: turn.x, ry: turn.y, rz: turn.z })
+}
+
 /** 顏色變暗（factor < 1） */
+/**
+ * 會動的 InstancedMesh（纜車椅子、摩天輪車廂、木馬、拉雪橇的狗）：用目前每一個的位置算包圍球，再放大 margin（公尺）
+ * 之後每一個都在這個球裡動，就不會被錯誤裁掉；不用關掉裁切（關掉的話，走過一次之後在全島任何地方都要畫）
+ * 要在每一個都擺好位置之後呼叫；沿著路線移動的，要先平均分布在路線上，margin 至少是相鄰兩個的間距
+ */
+export function fitMovingBounds(mesh, margin) {
+  mesh.computeBoundingSphere()
+  mesh.boundingSphere.radius += margin
+}
+
 export function shade(color, factor) {
   return new THREE.Color(color).multiplyScalar(factor)
 }
