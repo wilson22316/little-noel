@@ -1,4 +1,4 @@
-// 風格與配色：目前是「紙上雪光小鎮」（spec 3，參考風格實驗室）
+// 風格與配色（spec 3）：模型的顏色在這裡，兩種風格共用；風格預設（presets）只換後製、色調、燈光、天空、霧
 // 換風格時只改這裡和 src/world/postprocess/，不用改模型
 export const styleConfig = {
   // 材質質感（所有程式生成的模型共用）
@@ -257,19 +257,82 @@ export const styleConfig = {
   snowflakeColor: '#ffffff',
   snowflakeOpacity: 0.9,
 
-  // 紙上風格後製（src/world/postprocess/）：細墨線、紙張顆粒、飽和度、四角變暗
-  post: {
-    ink: '#1f2a48', // 墨線顏色
-    inkAmount: 0.42, // 墨線濃度
-    inkWidth: 1, // 墨線取樣距離（CSS 像素，越大線越粗）
-    inkBreakup: 0.45, // 墨線深淺不一的程度（像手畫）
-    depthEdge: { from: 0.04, to: 0.12 }, // 深度變化（相對）多少開始畫線、多少畫滿
-    normalEdge: { from: 0.3, to: 0.75 }, // 表面轉折多少開始畫線、多少畫滿（高畫質才有）
-    inkFade: { from: 120, to: 320 }, // 墨線在多遠開始變淡、多遠消失（公尺）
-    saturation: 1.1, // 飽和度
-    grain: 0.07, // 紙張顆粒
-    mottle: 0.02, // 紙張的大片深淺
-    vignette: 0.15, // 四角變暗
+  // 鳥瞰（spec 17.1）：角色頭上的標記
+  birdsEye: {
+    marker: '#ffd46b', // 金色菱形
+    markerHalo: '#ffc46b', // 光暈
+  },
+
+  // 風格預設（spec 3、17.5）：設定彈窗的「風格」存的是這裡的 id，第一次進來用 defaultPreset
+  // toneMapping：色調映射 'aces'（較柔和、偏暗）或 'neutral'（保留飽和的顏色）
+  // post：後製（src/world/postprocess/）的參數，中、高畫質才有；inkAmount 是 0 時高畫質也不多畫法線圖
+  // day、night：覆寫 time.js 白天、夜晚的數值（燈光、天空、霧、海、窗戶…），沒寫的照 time.js
+  defaultPreset: 'toy',
+  presets: {
+    // 明亮玩具鎮（階段 6 的預設）：參考 christmas-game.pages.dev 夜晚的感覺：雪地亮白帶藍、深寶藍天空、飽和的顏色、鮮明的金色燈光
+    toy: {
+      toneMapping: 'neutral',
+      post: {
+        ink: '#1f2a48',
+        inkAmount: 0, // 不畫墨線
+        inkWidth: 1,
+        inkBreakup: 0,
+        depthEdge: { from: 0.04, to: 0.12 },
+        normalEdge: { from: 0.3, to: 0.75 },
+        inkFade: { from: 120, to: 320 },
+        saturation: 1.12,
+        grain: 0, // 沒有紙紋
+        mottle: 0,
+        vignette: 0.1,
+      },
+      day: {
+        skyTop: '#5ea8f0',
+        skyHorizon: '#d6ecff',
+        skyBottom: '#bcdcf7',
+        seaColor: '#3f86d6',
+        ambientSky: '#eef3ff',
+        ambientGround: '#9fa8b8',
+        ambientIntensity: 1.9,
+        sunColor: '#fff4e0',
+        sunIntensity: 2.6,
+        exposure: 0.95,
+      },
+      night: {
+        skyTop: '#0a2470',
+        skyHorizon: '#173b8c',
+        skyBottom: '#123180',
+        seaColor: '#1a3f94',
+        ambientSky: '#c4cdf0',
+        ambientGround: '#55608f',
+        ambientIntensity: 2.4,
+        sunColor: '#dce4ff',
+        sunIntensity: 1,
+        exposure: 1,
+        windowColor: '#ffcf6a',
+        lampColor: '#ffe2a0',
+        haloOpacity: 0.9,
+        treeGlow: 0.45,
+      },
+    },
+    // 紙上雪光小鎮（階段 1～5）：細墨線、紙張顆粒、飽和度、四角變暗；燈光照 time.js
+    paper: {
+      toneMapping: 'aces',
+      post: {
+        ink: '#1f2a48', // 墨線顏色
+        inkAmount: 0.42, // 墨線濃度
+        inkWidth: 1, // 墨線取樣距離（CSS 像素，越大線越粗）
+        inkBreakup: 0.45, // 墨線深淺不一的程度（像手畫）
+        depthEdge: { from: 0.04, to: 0.12 }, // 深度變化（相對）多少開始畫線、多少畫滿
+        normalEdge: { from: 0.3, to: 0.75 }, // 表面轉折多少開始畫線、多少畫滿（高畫質才有）
+        inkFade: { from: 120, to: 320 }, // 墨線在多遠開始變淡、多遠消失（公尺）
+        saturation: 1.1, // 飽和度
+        grain: 0.07, // 紙張顆粒
+        mottle: 0.02, // 紙張的大片深淺
+        vignette: 0.15, // 四角變暗
+      },
+      day: {},
+      night: {},
+    },
   },
 
   // 招牌（場景裡的名稱用英文，spec 12）

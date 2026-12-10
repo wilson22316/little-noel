@@ -1,8 +1,10 @@
 // 白天／夜晚（spec 9）：燈光、天空、霧、海的顏色在兩組數值之間漸變
 // amount：0 = 白天、1 = 夜晚；窗戶、路燈、燈串等用 onChange 跟著變
 // 進屋（spec 7）：環境光換成室內的暖色、太陽光變弱，也是漸變
+// 數值是 time.js 再套上目前風格的覆寫（stylePreset.js，spec 17.5）；鳥瞰時霧換另一組距離（setFogOverride，spec 17.6）
 import * as THREE from 'three'
 import { timeConfig } from '../config/time.js'
+import { timeValue } from './stylePreset.js'
 
 const SUN_DISTANCE = 100 // 太陽光放在目標點多遠的地方（只影響陰影範圍的計算）
 
@@ -22,47 +24,57 @@ export function createTimeOfDay({ scene, renderer, sky, island }) {
   const nightColor = new THREE.Color()
   const seaColor = new THREE.Color()
   const indoorColor = new THREE.Color()
+  const fogOverride = { near: 0, far: 0, amount: 0 } // 鳥瞰的霧：amount 0 不用、1 完全用
 
-  function mix(a, b) {
-    return a + (b - a) * amount
+  // 白天、夜晚的數值（套上風格的覆寫）
+  const day = (key) => timeValue('day', key)
+  const night = (key) => timeValue('night', key)
+
+  // 白天和夜晚之間：key 是 time.js 的數值或顏色的名稱
+  function mix(key) {
+    const a = day(key)
+    return a + (night(key) - a) * amount
   }
-  function mixColor(out, day, night) {
-    return out.copy(dayColor.set(day)).lerp(nightColor.set(night), amount)
+  function mixColor(out, key) {
+    return out.copy(dayColor.set(day(key))).lerp(nightColor.set(night(key)), amount)
   }
 
   function apply() {
-    const d = timeConfig.day
-    const n = timeConfig.night
+    mixColor(sky.uniforms.topColor.value, 'skyTop')
+    mixColor(sky.uniforms.horizonColor.value, 'skyHorizon')
+    mixColor(sky.uniforms.bottomColor.value, 'skyBottom')
+    sky.uniforms.stars.value = mix('stars')
 
-    mixColor(sky.uniforms.topColor.value, d.skyTop, n.skyTop)
-    mixColor(sky.uniforms.horizonColor.value, d.skyHorizon, n.skyHorizon)
-    mixColor(sky.uniforms.bottomColor.value, d.skyBottom, n.skyBottom)
-    sky.uniforms.stars.value = mix(d.stars, n.stars)
+    mixColor(scene.fog.color, 'skyHorizon')
+    applyFog()
 
-    mixColor(scene.fog.color, d.skyHorizon, n.skyHorizon)
-    scene.fog.near = mix(d.fogNear, n.fogNear)
-    scene.fog.far = mix(d.fogFar, n.fogFar)
-
-    mixColor(ambient.color, d.ambientSky, n.ambientSky)
-    mixColor(ambient.groundColor, d.ambientGround, n.ambientGround)
-    ambient.intensity = mix(d.ambientIntensity, n.ambientIntensity)
-    mixColor(sun.color, d.sunColor, n.sunColor)
-    sun.intensity = mix(d.sunIntensity, n.sunIntensity)
+    mixColor(ambient.color, 'ambientSky')
+    mixColor(ambient.groundColor, 'ambientGround')
+    ambient.intensity = mix('ambientIntensity')
+    mixColor(sun.color, 'sunColor')
+    sun.intensity = mix('sunIntensity')
     if (indoor > 0) {
-      ambient.color.lerp(mixColor(indoorColor, d.indoorAmbientSky, n.indoorAmbientSky), indoor)
-      ambient.groundColor.lerp(mixColor(indoorColor, d.indoorAmbientGround, n.indoorAmbientGround), indoor)
-      ambient.intensity += (mix(d.indoorAmbientIntensity, n.indoorAmbientIntensity) - ambient.intensity) * indoor
-      sun.intensity += (mix(d.indoorSunIntensity, n.indoorSunIntensity) - sun.intensity) * indoor
+      ambient.color.lerp(mixColor(indoorColor, 'indoorAmbientSky'), indoor)
+      ambient.groundColor.lerp(mixColor(indoorColor, 'indoorAmbientGround'), indoor)
+      ambient.intensity += (mix('indoorAmbientIntensity') - ambient.intensity) * indoor
+      sun.intensity += (mix('indoorSunIntensity') - sun.intensity) * indoor
     }
-    sunDirection
-      .set(mix(d.sunDirection.x, n.sunDirection.x), mix(d.sunDirection.y, n.sunDirection.y), mix(d.sunDirection.z, n.sunDirection.z))
-      .normalize()
+    const d = day('sunDirection')
+    const n = night('sunDirection')
+    sunDirection.set(d.x + (n.x - d.x) * amount, d.y + (n.y - d.y) * amount, d.z + (n.z - d.z) * amount).normalize()
     placeSun()
 
-    renderer.toneMappingExposure = mix(d.exposure, n.exposure)
-    island.setSeaColor(mixColor(seaColor, d.seaColor, n.seaColor))
+    renderer.toneMappingExposure = mix('exposure')
+    island.setSeaColor(mixColor(seaColor, 'seaColor'))
 
     for (const listener of listeners) listener(amount)
+  }
+
+  // 霧的距離：人物視角照日夜，鳥瞰時漸漸換成鳥瞰的距離
+  function applyFog() {
+    const t = fogOverride.amount
+    scene.fog.near = mix('fogNear') + (fogOverride.near - mix('fogNear')) * t
+    scene.fog.far = mix('fogFar') + (fogOverride.far - mix('fogFar')) * t
   }
 
   // 太陽光跟著目標點（之後是玩家）移動，方向不變
@@ -97,9 +109,19 @@ export function createTimeOfDay({ scene, renderer, sky, island }) {
     placeSun()
   }
 
+  /** 鳥瞰的霧（spec 17.6）：near、far 是鳥瞰要的距離，amount 0 人物～1 鳥瞰 */
+  function setFogOverride(near, far, value) {
+    if (fogOverride.near === near && fogOverride.far === far && fogOverride.amount === value) return
+    fogOverride.near = near
+    fogOverride.far = far
+    fogOverride.amount = value
+    applyFog()
+  }
+
   return {
     sun,
     apply,
+    setFogOverride,
     setTime,
     setIndoor,
     update,

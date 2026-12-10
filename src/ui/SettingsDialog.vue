@@ -1,5 +1,5 @@
 <script setup>
-// 設定（spec 11）：外觀、自動奔跑、畫質、白天／夜晚、傳送動畫、音樂和音效音量；改了立刻生效，存在 localStorage（settings store）
+// 設定（spec 11）：外觀、風格、自動奔跑、畫質、白天／夜晚、傳送動畫、音樂和音效音量；改了立刻生效，存在 localStorage（settings store）
 import { uiConfig } from '../config/ui.js'
 import { useSettingsStore } from '../stores/settings.js'
 import ModalDialog from './ModalDialog.vue'
@@ -21,6 +21,15 @@ const rows = [
     ],
   },
   {
+    key: 'style',
+    label: '風格',
+    note: '明亮玩具鎮：明亮、飽和的顏色・紙上雪光：細墨線和紙紋（中、高畫質）',
+    options: [
+      { value: 'toy', label: '明亮玩具鎮' },
+      { value: 'paper', label: '紙上雪光' },
+    ],
+  },
+  {
     key: 'autoRun',
     label: '自動奔跑',
     note: '朝同一個方向走一陣子就自動跑起來（鍵盤）',
@@ -32,7 +41,7 @@ const rows = [
   {
     key: 'quality',
     label: '畫質',
-    note: '低：最順暢・中：紙上風格・高：再加上陰影',
+    note: '低：最順暢・中：加上風格後製・高：再加上陰影和反鋸齒',
     options: [
       { value: 'low', label: '低' },
       { value: 'medium', label: '中' },

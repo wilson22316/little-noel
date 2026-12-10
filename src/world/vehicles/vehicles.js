@@ -1,5 +1,5 @@
 // 交通工具（roadmap 階段 4、spec 4.5）：復古小紅車、哈士奇雪橇、飛天馴鹿雪橇
-// - 駕駛邏輯（這裡）不依賴外觀；外觀是各自的模組，靠近才用 import() 載入，之後可以整個換成 Blender 模型
+// - 駕駛邏輯（這裡）不依賴外觀；外觀是各自的模組，用 import() 載入（階段 6 起一打開就全部載入，鳥瞰看得到；spec 17.6），之後可以整個換成 Blender 模型
 //   外觀模組回傳 { object（原點在地面中間、正面朝 +Z）, seat（騎的位置：坐著是臀部、站著是腳底）, pose（'sit'／'stand'）,
 //   update(dt, { speed, steer, elapsed, intensity }), dispose() }；intensity 是動的程度（0 停著～1 全速，拉雪橇的動物用）
 // - 停著的時候是碰撞物（擋住玩家），靠近時出現「上車」（互動提示，interactions.js）
@@ -329,10 +329,10 @@ export function createVehicles({ scene, collision, entrances, interactions, heig
     }
   }
 
-  // 靠近才載入外觀；載入後一直留著
+  // 載入外觀；載入後一直留著
   function loadModel(v) {
     v.loading = true
-    v.kind
+    return v.kind
       .load()
       .then((create) => {
         v.model = create()
@@ -369,13 +369,14 @@ export function createVehicles({ scene, collision, entrances, interactions, heig
      * @param {{ throttle: number, steer: number }} options.controls 駕駛的輸入（-1～1）
      * @param {number} options.elapsed
      * @param {number} options.hipHeight 玩家外觀的髖部高度（playerModel.hipHeight）
+     * @param {boolean} [options.paused] 鳥瞰中：正在駕駛的交通工具停在原地（spec 17.1）
      */
-    update(dt, { player, controls, elapsed, hipHeight: hip }) {
+    update(dt, { player, controls, elapsed, hipHeight: hip, paused = false }) {
       hipHeight = hip
       for (const v of list) {
         if (!v.model && !v.loading && Math.hypot(v.position.x - player.x, v.position.z - player.z) < vehicleConfig.modelLoadDistance) loadModel(v)
       }
-      if (driving) {
+      if (driving && !paused) {
         if (driving.kind.flying) fly(driving, dt, controls)
         else drive(driving, dt, controls)
       }
@@ -400,6 +401,18 @@ export function createVehicles({ scene, collision, entrances, interactions, heig
       const spot = pendingExit
       pendingExit = null
       return spot
+    },
+
+    /** 一打開時：全部的外觀都載入（鳥瞰看得到，spec 17.6）；載入失敗的靠近時再試 */
+    loadAll() {
+      return Promise.all(list.filter((v) => !v.model && !v.loading).map(loadModel))
+    },
+
+    /** 進鳥瞰：正在駕駛的交通工具停下來（回到人物後從停著開始開） */
+    stop() {
+      if (!driving) return
+      driving.speed = 0
+      driving.steer = 0
     },
 
     /** 傳送：正在駕駛就立刻下車（不用找空地），全部回到停放處 */

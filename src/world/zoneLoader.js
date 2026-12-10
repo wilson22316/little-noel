@@ -1,6 +1,7 @@
 // 分區懶載入（CLAUDE.md、spec 14）：每一區的模型用動態 import() 分開打包，
 // 玩家靠近（或傳送前）才載入；載入後放進場景、加上碰撞、地板和可以進去的建築
 // 只載入已經蓋好的地點（phase 不超過 builtPhase）
+// 階段 6：一打開就鳥瞰全島，所以一開始就用 loadAll() 全部載入（spec 17.6）；靠近才載入的規則留著，loadAll 失敗的區域靠近時會再試
 import { outerConfig } from '../config/outer.js'
 import { townConfig } from '../config/town.js'
 import { getPlace } from '../data/places.js'
@@ -87,6 +88,10 @@ export function createZoneLoader({ scene, collision, entrances }) {
     /** 傳送前：等目的地附近的區域載入完成 */
     loadNear(x, z) {
       return Promise.all(zoneList.filter((entry) => isNear(entry, x, z)).map(request))
+    },
+    /** 一打開時（鳥瞰看得到整座島）：載入全部已經蓋好的區域 */
+    loadAll() {
+      return Promise.all(zoneList.filter((entry) => entry.places.some((id) => isBuilt(getPlace(id)))).map(request))
     },
     /** 開發面板改了尺寸或顏色：已載入的區域重新建立 */
     rebuild() {

@@ -96,11 +96,36 @@ export function createCameraRig(camera) {
     }
   }
 
+  /**
+   * 這一格人物視角的鏡頭，寫成「繞著注視點轉」的樣子（鳥瞰的升上去、飛回來用；update() 之後呼叫）
+   * 第三人稱：注視點是角色身上看的那一點，照鏡頭實際的位置算（貼地、被牆擋住都算進去）；第一人稱：注視點在眼睛、距離 0
+   * @param {{ target: THREE.Vector3, yaw: number, pitch: number, distance: number }} out
+   */
+  function orbit(out) {
+    out.yaw = yaw
+    out.pitch = pitch
+    out.distance = 0
+    if (view !== 'third') {
+      out.target.copy(camera.position)
+      return out
+    }
+    out.target.copy(target)
+    aim.copy(target).sub(camera.position)
+    const length = aim.length()
+    if (length > MIN_LOOK_DISTANCE) {
+      out.distance = length
+      out.pitch = Math.asin(aim.y / length)
+      out.yaw = Math.atan2(aim.x, -aim.z)
+    }
+    return out
+  }
+
   return {
     setView,
     rotate,
     zoom,
     update,
+    orbit,
     get view() {
       return view
     },

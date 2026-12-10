@@ -10,5 +10,17 @@ export const useWorldStore = defineStore('world', {
     driving: null, // 正在駕駛的交通工具（data/vehicles.js 的 id），沒有是 null
     notice: null, // 畫面上的短訊息 { key, params, id }（階段 5：信寄出去了、禮物送到了…；key 對應 ui.js 的 notices，id 每次不同）
     sounds: [], // 要播的音效名稱（world 放進去、聲音每次 tick 拿走；audio.js 的 sfx.cues）
+    loading: true, // 一打開時還在載入全部區域（spec 17.6）：黑幕上顯示載入中
+    // 鳥瞰（spec 17）
+    birdsEye: 'off', // off 人物視角／rising 升上去／on 鳥瞰／returning 飛回人物
+    canBirdsEye: false, // 現在能不能進鳥瞰（室內、傳送中、從煙囪進屋時不能），介面照著顯示「鳥瞰」按鈕
+    labels: [], // 3D 地名標籤：[{ id, x, y（畫面上的 CSS 像素，標籤底部中間）, shown, opacity }]，鳥瞰中 world 每格更新
+    placeCard: null, // 打開的地點介紹卡片（places.js 的 id）；鳥瞰時點地名由 world 打開，介面的關閉按鈕關掉
   }),
+  actions: {
+    /** 關掉地點介紹卡片 */
+    closePlaceCard() {
+      this.placeCard = null
+    },
+  },
 })

@@ -17,6 +17,9 @@ import { vehicleConfig } from '../config/vehicles.js'
 import { worldConfig } from '../config/world.js'
 import { getPlace } from '../data/places.js'
 import { createActivities, createActivityContext } from './activities/activities.js'
+import { createBirdsEye, createOrbit, fovForAspect } from './birdsEye/birdsEye.js'
+import { createPlaceLabels } from './birdsEye/labels.js'
+import { createPlayerMarkerModel } from './birdsEye/markerModel.js'
 import { createCameraRig } from './cameraRig.js'
 import { createCollisionWorld } from './collision.js'
 import { createEntrances } from './entrances.js'
@@ -25,7 +28,7 @@ import { refreshGround } from './ground.js'
 import { createInput } from './input.js'
 import { createInteractions } from './interactions.js'
 import { createIsland } from './island.js'
-import { spawnPoint } from './layout.js'
+import { placePosition, spawnPoint } from './layout.js'
 import { applySurfaceStyle } from './materials.js'
 import { setNightAmount } from './nightGlow.js'
 import { angleDifference, createPlayerController } from './player/playerController.js'
@@ -35,6 +38,7 @@ import { createRoads } from './roads.js'
 import { createSky } from './sky.js'
 import { createSnow } from './snow.js'
 import { createStreetLights } from './streetLights.js'
+import { setStylePreset, stylePreset } from './stylePreset.js'
 import { createTimeOfDay } from './timeOfDay.js'
 import { createVehicles } from './vehicles/vehicles.js'
 import { createZoneLoader } from './zoneLoader.js'
@@ -44,6 +48,7 @@ const DEGREES_TO_RADIANS = Math.PI / 180
 const RADIANS_TO_DEGREES = 180 / Math.PI
 const NO_MOVE = { direction: null, source: 'keys', amount: 0 }
 const NO_DRIVE = { throttle: 0, steer: 0 }
+const TONE_MAPPINGS = { aces: THREE.ACESFilmicToneMapping, neutral: THREE.NeutralToneMapping } // 風格預設的 toneMapping
 
 /**
  * 建立 3D 世界
@@ -59,7 +64,10 @@ export function createWorld({ canvas, stores }) {
     stores.world.failed = true // 讓介面顯示無法啟動的原因
     throw error
   }
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  // 色調映射看風格（spec 17.5）：設定一有變就套用（syncStores）
+  let appliedStyle = stores.settings.style
+  setStylePreset(appliedStyle)
+  renderer.toneMapping = TONE_MAPPINGS[stylePreset().toneMapping]
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
 
@@ -122,7 +130,24 @@ export function createWorld({ canvas, stores }) {
   const player = createPlayerController({ collision })
   const cameraRig = createCameraRig(camera)
   let interactPending = false // 按了 E：下一格畫面再做（和互動按鈕一樣在 updatePlayer 處理）
-  const input = createInput({ canvas, onToggleView: () => stores.player.toggleView(), onInteract: () => (interactPending = true) })
+  const input = createInput({
+    canvas,
+    onToggleView: () => {
+      if (birds.mode === 'off') stores.player.toggleView() // 鳥瞰時 V 沒有作用
+    },
+    onInteract: () => (interactPending = true),
+    onToggleBirdsEye: () => (birds.mode === 'on' || birds.mode === 'rising' ? leaveBirdsEye() : enterBirdsEye()),
+  })
+
+  // 鳥瞰（spec 17）：鏡頭、角色頭上的標記、3D 地名標籤
+  const birds = createBirdsEye(camera)
+  const personOrbit = createOrbit() // 每格的人物鏡頭（升上去、飛回來時用）
+  const marker = createPlayerMarkerModel()
+  marker.object.visible = false
+  scene.add(marker.object)
+  const labels = createPlaceLabels({ camera, canvas, store: stores.world })
+  let personFov = cameraConfig.fov // 人物視角的垂直視角（applyCamera 依畫面比例算）
+  let birdsFov = cameraConfig.birdsEye.fov
 
   // 交通工具（spec 4.5）：外觀靠近才載入；駕駛中玩家的位置跟著交通工具
   const vehicles = createVehicles({
@@ -222,6 +247,7 @@ export function createWorld({ canvas, stores }) {
       const mode = stores.settings.teleportAnimation
       const ready = mode === 'skip' ? null : loadArrival().catch((error) => console.error('傳送動畫載入失敗：', error))
       await fadeTo(1)
+      exitBirdsEyeNow() // 從鳥瞰的地點卡片傳送：黑幕後面直接回到人物視角（spec 17.4）
       vehicles.reset() // 傳送時自動下車，交通工具回到停放處
       const spot = await arriveAt(target)
       target = queued
@@ -263,12 +289,15 @@ export function createWorld({ canvas, stores }) {
     if (queued) teleportTo(queued)
   }
 
-  // 一開始：等起點附近的區域和路人載入完才淡入（中央的聖誕樹、路人才不會晚出現）
+  // 一開始（spec 17.2、17.6）：先鳥瞰全島（角色站在出生點）；全部的區域、交通工具、路人載入完才淡入
   async function enterWorld() {
     placePlayerAt(worldConfig.spawn.place)
+    const fit = birds.fitIsland(camera.aspect, birdsFov)
+    birds.start({ x: 0, z: fit.offset, yaw: 0, pitch: fit.pitch, distance: fit.distance })
     const crowd = loadTownsfolk().catch((error) => console.error('路人載入失敗：', error))
+    await Promise.all([zones.loadAll(), vehicles.loadAll(), crowd])
     await arriveAt(worldConfig.spawn.place)
-    await crowd
+    stores.world.loading = false
     await fadeTo(0)
     teleporting = false
     loadArrival().catch((error) => console.error('傳送動畫載入失敗：', error))
@@ -281,8 +310,9 @@ export function createWorld({ canvas, stores }) {
     { configs: [worldConfig, styleConfig, townConfig, outerConfig], apply: roads.build }, // 放射路在郵局、薑餅屋那段斷開（看建築的深度）；外圈的支路
     { configs: [townConfig, worldConfig, styleConfig, interiorConfig, outerConfig, activityConfig], apply: rebuildTown }, // 室內的互動（階段 5）跟著室內重建
     { configs: [styleConfig], apply: () => (sky.applyStyle(), applySurfaceStyle()) },
-    { configs: [timeConfig], apply: () => time.apply() },
+    { configs: [timeConfig, styleConfig], apply: () => time.apply() }, // 風格預設會覆寫燈光、天空、霧
     { configs: [cameraConfig], apply: applyCamera },
+    { configs: [cameraConfig, worldConfig, outerConfig], apply: () => labels.build() }, // 標籤的高度看地形
     { configs: [playerConfig], apply: rebuildPlayerModel },
     { configs: [characterConfig, playerConfig, worldConfig], apply: buildTownsfolk }, // 路人用玩家的比例、世界的種子和環狀路
     { configs: [vehicleConfig, teleportConfig, worldConfig, outerConfig], apply: () => vehicles.applyConfig() }, // 飛天雪橇的外觀在傳送設定；地形變了要重新放到地上
@@ -297,11 +327,11 @@ export function createWorld({ canvas, stores }) {
     }
   }
 
-  // 視角：直向畫面（手機）時加大垂直視角，讓水平視角不小於 minHorizontalFov
+  // 視角：直向畫面（手機）時加大垂直視角，讓水平視角不小於 minHorizontalFov；鳥瞰另一組（spec 17.1），升降途中在兩組之間
   function applyCamera() {
-    const halfHorizontal = (cameraConfig.minHorizontalFov / 2) * DEGREES_TO_RADIANS
-    const fovForWidth = 2 * Math.atan(Math.tan(halfHorizontal) / camera.aspect) * RADIANS_TO_DEGREES
-    camera.fov = Math.max(cameraConfig.fov, fovForWidth)
+    personFov = fovForAspect(cameraConfig.fov, cameraConfig.minHorizontalFov, camera.aspect)
+    birdsFov = fovForAspect(cameraConfig.birdsEye.fov, cameraConfig.birdsEye.minHorizontalFov, camera.aspect)
+    camera.fov = personFov + (birdsFov - personFov) * birds.amount
     camera.near = cameraConfig.near
     camera.far = cameraConfig.far
     camera.updateProjectionMatrix()
@@ -330,7 +360,7 @@ export function createWorld({ canvas, stores }) {
     // 陰影：只算玩家周圍一塊範圍（太陽光跟著玩家移動）
     const shadow = renderConfig.shadow
     const sun = time.sun
-    sun.castShadow = quality.shadows
+    sun.castShadow = quality.shadows // 鳥瞰時不關掉 castShadow（會讓所有材質重新編譯），改成不畫陰影圖、陰影強度 0（updateBirdsEye）
     if (sun.shadow.mapSize.x !== shadow.mapSize) {
       sun.shadow.mapSize.set(shadow.mapSize, shadow.mapSize)
       sun.shadow.map?.dispose()
@@ -349,6 +379,7 @@ export function createWorld({ canvas, stores }) {
   let appliedQuality = stores.settings.quality
   function syncStores() {
     time.setTime(stores.settings.timeOfDay)
+    if (stores.settings.style !== appliedStyle) applyStyle()
     if (stores.settings.quality !== appliedQuality) {
       appliedQuality = stores.settings.quality
       applyQuality()
@@ -359,6 +390,17 @@ export function createWorld({ canvas, stores }) {
       stores.player.interactRequest = false
       interactPending = true
     }
+    const birdsRequest = stores.player.birdsEyeRequest
+    if (birdsRequest) {
+      stores.player.birdsEyeRequest = null
+      if (birdsRequest === 'enter') enterBirdsEye()
+      else leaveBirdsEye()
+    }
+    const focus = stores.player.focusTarget
+    if (focus) {
+      stores.player.focusTarget = null
+      focusPlace(focus)
+    }
     const target = stores.player.teleportTarget
     if (target) {
       stores.player.teleportTarget = null
@@ -368,6 +410,88 @@ export function createWorld({ canvas, stores }) {
         arrival?.skip()
       }
     }
+  }
+
+  // 換風格（spec 17.5）：後製、色調映射、燈光跟著換（模型不變）；換色調映射會讓材質重新編譯一次
+  function applyStyle() {
+    appliedStyle = stores.settings.style
+    setStylePreset(appliedStyle)
+    renderer.toneMapping = TONE_MAPPINGS[stylePreset().toneMapping]
+    time.apply()
+  }
+
+  // 鳥瞰（spec 17.1）：在室外都可以（走路、駕駛中都行）；室內、傳送中、從煙囪進屋、黑幕沒退時不行
+  // 階段 7 搭遊樂設施時也不行：在這裡加條件
+  let indoors = null // 玩家在哪個地點的屋裡（places.js 的 id），屋外是 null
+  function canEnterBirdsEye() {
+    return indoors === null && !teleporting && !(arrival?.active ?? false) && stores.world.fade === 0
+  }
+
+  function enterBirdsEye() {
+    if (birds.mode === 'on' || birds.mode === 'rising') return
+    if (birds.mode === 'off' && !canEnterBirdsEye()) return
+    vehicles.stop() // 駕駛中：交通工具停下來，回到人物後繼續開
+    birds.enter(player.position, cameraRig.yaw)
+  }
+
+  function leaveBirdsEye() {
+    if (birds.mode !== 'on' && birds.mode !== 'rising') return
+    if (birds.mode === 'on') cameraRig.yaw = birds.yaw // 人物鏡頭轉到鳥瞰的方向：飛回去時只要往下，不用轉圈
+    birds.leave()
+    stores.world.placeCard = null
+  }
+
+  function exitBirdsEyeNow() {
+    if (birds.mode === 'off') return
+    birds.exitNow()
+    stores.world.placeCard = null
+  }
+
+  // 鳥瞰時點了地名（標籤或地圖）：鏡頭飛過去、打開地點卡片；不在鳥瞰就不理（人物視角的地圖照舊直接傳送）
+  function focusPlace(placeId) {
+    if (birds.mode !== 'on') return
+    const p = placePosition(getPlace(placeId))
+    birds.flyTo(p.x, p.z)
+    stores.world.placeCard = placeId
+  }
+
+  // 每格（鏡頭擺好之後）：鳥瞰的鏡頭、視角、霧、陰影、標記、標籤、寫回 store
+  function updateBirdsEye(dt, elapsed) {
+    const amount = birds.update(dt, cameraRig.orbit(personOrbit))
+    input.setBirdsEye(birds.mode === 'on')
+    const fov = personFov + (birdsFov - personFov) * amount
+    if (camera.fov !== fov) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    const b = cameraConfig.birdsEye
+    time.setFogOverride(birds.distance + b.fog.near, birds.distance + b.fog.far, amount)
+
+    // 陰影：鳥瞰時不畫陰影圖、陰影強度 0（spec 17.6）；回到人物時重畫
+    const flying = amount > 0
+    const shadowsOn = renderer.shadowMap.autoUpdate
+    if (shadowsOn === flying) {
+      renderer.shadowMap.autoUpdate = !flying
+      renderer.shadowMap.needsUpdate = !flying
+      time.sun.shadow.intensity = flying ? 0 : 1
+    }
+
+    // 角色頭上的標記：越遠越大，畫面上看起來差不多大
+    marker.object.visible = flying
+    if (flying) {
+      const m = b.marker
+      const size = Math.max(m.size, camera.position.distanceTo(player.position) * m.screenScale)
+      marker.object.scale.setScalar(size)
+      marker.object.position.copy(player.position)
+      marker.object.position.y += m.height + size * (1 + m.bob * Math.sin(elapsed * m.bobSpeed))
+      marker.update(elapsed, m.spin)
+    }
+    labels.update(dt, { visible: birds.mode === 'on', distance: birds.distance })
+
+    if (stores.world.birdsEye !== birds.mode) stores.world.birdsEye = birds.mode
+    const can = birds.mode === 'off' && canEnterBirdsEye()
+    if (stores.world.canBirdsEye !== can) stores.world.canBirdsEye = can
+    return amount
   }
 
   // 這一格畫面想走的方向：手機搖桿優先，沒推就看鍵盤；換成世界座標（以鏡頭方向為前）
@@ -397,13 +521,17 @@ export function createWorld({ canvas, stores }) {
     return { throttle: Math.sign(keys.y), steer: Math.sign(keys.x) } // 鍵盤斜著按也是油門、方向盤都到底
   }
 
-  let indoors = null // 玩家在哪個地點的屋裡（places.js 的 id），屋外是 null
   function updatePlayer(dt, elapsed) {
     // 傳送動畫播放中、傳送途中全黑時不能動（才不會離開動畫的落點）：拖曳、縮放照樣讀出來但丟掉，才不會累積到播完
-    const locked = (arrival?.locked ?? false) || (teleporting && stores.world.fade === 1)
+    // 鳥瞰中（含升降途中）角色也不能動：拖曳、縮放、平移、WASD 交給鳥瞰鏡頭（升降途中丟掉）
+    const birdsEye = birds.mode !== 'off'
+    const locked = (arrival?.locked ?? false) || (teleporting && stores.world.fade === 1) || birdsEye
     const look = input.takeLook()
     const zoom = input.takeZoom()
-    if (!locked) {
+    const pan = input.takePan()
+    if (birdsEye) {
+      birds.control({ look, zoom, pan, keys: input.keyboardVector() }, dt, canvas.clientHeight)
+    } else if (!locked) {
       cameraRig.rotate(look.dx, look.dy)
       cameraRig.zoom(zoom.notches, zoom.scale)
     }
@@ -413,7 +541,7 @@ export function createWorld({ canvas, stores }) {
     }
 
     // 交通工具：駕駛中玩家跟著交通工具（腳底的位置），下車時站到旁邊
-    vehicles.update(dt, { player: player.position, controls: locked ? NO_DRIVE : readDriving(), elapsed, hipHeight: playerModel.hipHeight })
+    vehicles.update(dt, { player: player.position, controls: locked ? NO_DRIVE : readDriving(), elapsed, hipHeight: playerModel.hipHeight, paused: birdsEye })
     const exit = vehicles.takeExit()
     if (exit) player.placeAt(exit.x, exit.z, exit.heading)
     const drive = vehicles.driving
@@ -438,7 +566,6 @@ export function createWorld({ canvas, stores }) {
       indoors = place
       stores.world.indoors = place
       time.setIndoor(place !== null)
-      snow.object.visible = place === null
     }
 
     if (drive && vehicles.placeRider(playerModel.object)) {
@@ -461,8 +588,14 @@ export function createWorld({ canvas, stores }) {
       extraDistance: drive?.camera.extraDistance ?? 0,
       targetHeight: drive?.camera.targetHeight,
     })
-    // 第一人稱不畫自己；第三人稱的鏡頭被牆擋到太靠近角色時也不畫
-    playerModel.object.visible = cameraRig.view === 'third' && cameraRig.distance > cameraConfig.thirdPerson.hidePlayerWithin
+    // 鳥瞰：鏡頭、霧、陰影、標記、標籤（在人物鏡頭擺好之後，升降時才知道從哪裡飛）
+    const birdsAmount = updateBirdsEye(dt, elapsed)
+    // 屋裡不下雪；鳥瞰時也不畫雪花（雪跟著鏡頭，從高空看會變成擋在前面的大白點）
+    snow.object.visible = indoors === null && birdsAmount < cameraConfig.birdsEye.hideSnowAfter
+    // 第一人稱不畫自己；第三人稱的鏡頭被牆擋到太靠近角色時也不畫；鳥瞰時要畫（第一人稱升上去時，鏡頭離開頭部才畫）
+    playerModel.object.visible =
+      birdsAmount > cameraConfig.birdsEye.showPlayerAfter ||
+      (cameraRig.view === 'third' && cameraRig.distance > cameraConfig.thirdPerson.hidePlayerWithin)
     // 傳送動畫：接手鏡頭和玩家外觀（袋子裡不畫、跳出來的弧線）
     if (arrival?.active) arrival.update(dt, { playerObject: playerModel.object, firstPerson: cameraRig.view === 'first' })
 
@@ -512,6 +645,8 @@ export function createWorld({ canvas, stores }) {
       post,
       player,
       cameraRig,
+      birds,
+      labels,
       vehicles,
       interactions,
       activities,

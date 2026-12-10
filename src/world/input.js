@@ -1,20 +1,26 @@
 // 電腦與手機的操作輸入（spec 4.2）
 // 鍵盤：移動、切換視角、互動；滑鼠拖曳：轉視角；滑鼠滾輪（觸控板捏合）：縮放
 // 手機右半邊：一指拖曳轉視角、兩指捏合縮放
+// 鳥瞰（spec 17.1）：左鍵／一指拖曳旋轉（整個畫面）、右鍵／兩指拖曳平移、滾輪／兩指捏合縮放
 // 手機搖桿是 Vue 元件，數值透過 player store 傳進來
 import { inputConfig } from '../config/input.js'
 
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']
 const PIXELS_PER_NOTCH = 100 // 一般滑鼠的滾輪滾一格約 100 像素
 const PIXELS_PER_LINE = 16 // 有些瀏覽器的滾輪以「行」為單位（deltaMode 1）
+const MOUSE_LEFT = 0
+const MOUSE_RIGHT = 2
+const HALF = 0.5
 
-export function createInput({ canvas, onToggleView, onInteract }) {
+export function createInput({ canvas, onToggleView, onInteract, onToggleBirdsEye }) {
   const pressed = new Set()
   const look = { dx: 0, dy: 0 } // 這一格畫面累積的拖曳量（度）
   const zoom = { notches: 0, scale: 1 } // 這一格畫面累積的縮放：滾輪格數（正的是拉遠）、捏合的距離倍數
-  const drags = new Map() // pointerId → 上一次的位置、靈敏度、是不是手指
+  const pan = { dx: 0, dy: 0 } // 這一格畫面累積的平移（鳥瞰，像素）
+  const drags = new Map() // pointerId → 上一次的位置、靈敏度、是不是手指、是不是平移（右鍵）
   let gestureScale = 1 // Safari 觸控板捏合（gesture 事件）上一次的倍數
   const touchIds = new Set() // 螢幕上的手指（整個畫面，包括搖桿那半邊）
+  let birdsEye = false // 鳥瞰中：拖曳的意思不同（見最上面）
 
   function isBound(action, code) {
     return inputConfig.keys[action].includes(code)
@@ -31,6 +37,10 @@ export function createInput({ canvas, onToggleView, onInteract }) {
       if (!event.repeat) onInteract()
       return
     }
+    if (isBound('birdsEye', event.code)) {
+      if (!event.repeat) onToggleBirdsEye()
+      return
+    }
     pressed.add(event.code)
   }
 
@@ -45,16 +55,23 @@ export function createInput({ canvas, onToggleView, onInteract }) {
 
   function onPointerDown(event) {
     let sensitivity
+    let panning = false
     if (event.pointerType === 'mouse') {
-      if (event.button !== 0) return
+      if (event.button === MOUSE_RIGHT && birdsEye) panning = true
+      else if (event.button !== MOUSE_LEFT) return
       sensitivity = inputConfig.mouseSensitivity
     } else {
-      // 手機：右半邊拖曳才是轉視角（左下是搖桿）
-      if (event.clientX < window.innerWidth * inputConfig.touchLookStart) return
+      // 手機：右半邊拖曳才是轉視角（左下是搖桿）；鳥瞰時沒有搖桿，整個畫面都可以
+      if (!birdsEye && event.clientX < window.innerWidth * inputConfig.touchLookStart) return
       sensitivity = inputConfig.touchSensitivity
     }
-    drags.set(event.pointerId, { x: event.clientX, y: event.clientY, sensitivity, touch: event.pointerType !== 'mouse' })
+    drags.set(event.pointerId, { x: event.clientX, y: event.clientY, sensitivity, touch: event.pointerType !== 'mouse', panning })
     canvas.setPointerCapture(event.pointerId)
+  }
+
+  // 右鍵拖曳是鳥瞰的平移：畫面上不要跳出右鍵選單
+  function onContextMenu(event) {
+    event.preventDefault()
   }
 
   // 右半邊有兩根手指：回傳那兩根的拖曳紀錄
@@ -68,12 +85,25 @@ export function createInput({ canvas, onToggleView, onInteract }) {
     if (!drag) return
     const pair = fingerPair()
     if (pair?.includes(drag)) {
-      // 兩指捏合：只縮放、不轉視角（手指張開＝拉近）
+      // 兩指捏合：只縮放、不轉視角（手指張開＝拉近）；鳥瞰時兩指一起移動也是平移（兩指中點移動的量）
       const before = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y)
+      const moveX = event.clientX - drag.x
+      const moveY = event.clientY - drag.y
       drag.x = event.clientX
       drag.y = event.clientY
       const after = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y)
       if (before > 0 && after > 0) zoom.scale *= before / after
+      if (birdsEye) {
+        pan.dx += moveX * HALF
+        pan.dy += moveY * HALF
+      }
+      return
+    }
+    if (drag.panning) {
+      pan.dx += event.clientX - drag.x
+      pan.dy += event.clientY - drag.y
+      drag.x = event.clientX
+      drag.y = event.clientY
       return
     }
     look.dx += (event.clientX - drag.x) * drag.sensitivity
@@ -127,6 +157,7 @@ export function createInput({ canvas, onToggleView, onInteract }) {
   canvas.addEventListener('pointerup', onPointerUp)
   canvas.addEventListener('pointercancel', onPointerUp)
   canvas.addEventListener('wheel', onWheel, { passive: false })
+  canvas.addEventListener('contextmenu', onContextMenu)
   canvas.addEventListener('gesturestart', onGestureStart)
   canvas.addEventListener('gesturechange', onGestureChange)
 
@@ -152,6 +183,19 @@ export function createInput({ canvas, onToggleView, onInteract }) {
       zoom.notches = 0
       zoom.scale = 1
       return result
+    },
+    /** 取出這一格畫面累積的平移（鳥瞰，像素：往右、往下拖是正的）並歸零 */
+    takePan() {
+      const result = { dx: pan.dx, dy: pan.dy }
+      pan.dx = 0
+      pan.dy = 0
+      return result
+    },
+    /** 進出鳥瞰：拖曳的意思跟著換（正在拖的手指、滑鼠放掉重來，才不會換到一半） */
+    setBirdsEye(value) {
+      if (value === birdsEye) return
+      birdsEye = value
+      drags.clear()
     },
     /** 是否正在拖曳轉視角 */
     get dragging() {

@@ -1,5 +1,6 @@
 <script setup>
 // 全島地圖（spec 6）：玩家的位置與面向、已蓋好的地點（英文名＋中文小字），點地名傳送
+// 鳥瞰時（spec 17.4）：點地名和點 3D 標籤一樣，鏡頭飛過去、打開地點卡片，不傳送
 // 示意比例：世界的半徑在環狀路、海岸線之間分段換算（ui.js 的 map），市區放大，地名才不會擠在一起
 import { computed } from 'vue'
 import { outerConfig } from '../config/outer.js'
@@ -7,11 +8,14 @@ import { uiConfig } from '../config/ui.js'
 import { worldConfig } from '../config/world.js'
 import { places } from '../data/places.js'
 import { usePlayerStore } from '../stores/player.js'
+import { useWorldStore } from '../stores/world.js'
 import ModalDialog from './ModalDialog.vue'
 
 defineProps({ open: { type: Boolean, required: true } })
 const emit = defineEmits(['close'])
 const player = usePlayerStore()
+const world = useWorldStore()
+const birdsEye = computed(() => world.birdsEye === 'on')
 
 const MAP_RADIUS = 100 // 地圖座標：島的半徑
 const DEGREES_TO_RADIANS = Math.PI / 180
@@ -75,15 +79,16 @@ const playerTransform = computed(() => {
   return `translate(${at.x} ${at.y}) rotate(${player.heading})`
 })
 
-function teleport(placeId) {
-  player.teleport(placeId)
+function choose(placeId) {
+  if (birdsEye.value) player.focusPlace(placeId)
+  else player.teleport(placeId)
   emit('close')
 }
 </script>
 
 <template>
   <ModalDialog :open="open" title="全島地圖" @close="emit('close')">
-    <p class="hint">點地名就能傳送過去</p>
+    <p class="hint">{{ birdsEye ? uiConfig.birdsEye.mapHint : '點地名就能傳送過去' }}</p>
     <div class="map">
       <svg :viewBox="viewBox" aria-hidden="true">
         <circle class="sea" :r="viewSize" />
@@ -119,7 +124,7 @@ function teleport(placeId) {
         type="button"
         :class="['place', label.side]"
         :style="{ left: label.left, top: label.top }"
-        @click="teleport(label.id)"
+        @click="choose(label.id)"
       >
         <span class="en">{{ label.name }}</span>
         <span class="zh">{{ label.nameZh }}</span>

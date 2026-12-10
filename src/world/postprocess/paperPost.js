@@ -1,7 +1,8 @@
-// 「紙上雪光小鎮」後製（spec 3）：細墨線（深度＋法線的邊緣）、紙張顆粒、飽和度、四角變暗
-// 天空（深度是最遠的像素）只加紙紋；參數在 style.js 的 post。換風格時換掉這裡和 style.js，不用改模型
+// 風格後製（spec 3、17.5）：色調映射、細墨線（深度＋法線的邊緣）、紙張顆粒、飽和度、四角變暗
+// 天空（深度是最遠的像素）只加紙紋；參數在 style.js 目前風格預設的 post（紙上雪光有墨線和紙紋，明亮玩具鎮都沒有）
+// 換風格時換掉這裡和 style.js，不用改模型
 import * as THREE from 'three'
-import { styleConfig } from '../../config/style.js'
+import { stylePreset } from '../stylePreset.js'
 
 // 光暈、雪、天空、地面暖光放在這一層：主畫面會畫，法線圖不畫（才不會描出墨線）
 export const EFFECTS_LAYER = 1
@@ -30,6 +31,7 @@ const fragmentShader = /* glsl */ `
   uniform float cameraNear;
   uniform float cameraFar;
   uniform float exposure;
+  uniform bool neutralToneMapping; // 色調映射：true 用 Neutral（明亮玩具鎮）、false 用 ACES（紙上雪光）
   uniform vec3 inkColor;
   uniform float inkAmount;
   uniform float inkWidth;
@@ -111,6 +113,22 @@ const fragmentShader = /* glsl */ `
     color = outputMatrix * rrtAndOdtFit(inputMatrix * color);
     return clamp(color, 0.0, 1.0);
   }
+  // 和 three.js 的 NeutralToneMapping 相同（Khronos PBR Neutral）：亮的地方才壓，顏色比較不會變淡
+  vec3 neutral(vec3 color) {
+    const float startCompression = 0.8 - 0.04;
+    const float desaturation = 0.15;
+    color *= exposure;
+    float x = min(color.r, min(color.g, color.b));
+    float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+    color -= offset;
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak < startCompression) return color;
+    float d = 1.0 - startCompression;
+    float newPeak = 1.0 - d * d / (peak + d - startCompression);
+    color *= newPeak / peak;
+    float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
+    return mix(color, vec3(newPeak), g);
+  }
   vec3 toSRGB(vec3 c) {
     return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
   }
@@ -119,16 +137,19 @@ const fragmentShader = /* glsl */ `
     vec2 px = vUv * resolution;
     // 色調映射：自己發光的材質（alpha = 0）不做，和沒有後製時一樣
     vec4 scene = texture2D(tColor, vUv);
-    vec3 color = toSRGB(mix(clamp(scene.rgb, 0.0, 1.0), acesFilmic(scene.rgb), clamp(scene.a, 0.0, 1.0)));
+    vec3 mapped = neutralToneMapping ? neutral(scene.rgb) : acesFilmic(scene.rgb);
+    vec3 color = toSRGB(mix(clamp(scene.rgb, 0.0, 1.0), clamp(mapped, 0.0, 1.0), clamp(scene.a, 0.0, 1.0)));
 
     if (texture2D(tDepth, vUv).x < 1.0) {
       // 天空以外：提高飽和度、畫墨線（越遠越淡）
       float luminance = dot(color, vec3(0.299, 0.587, 0.114));
       color = mix(vec3(luminance), color, saturation);
-      float center = viewDistance(vUv);
-      float ink = edge(vUv, center) * (1.0 - inkBreakup + inkBreakup * noise(px / INK_NOISE_SCALE));
-      ink *= 1.0 - smoothstep(inkFade.x, inkFade.y, center);
-      color = mix(color, inkColor, ink * inkAmount);
+      if (inkAmount > 0.0) {
+        float center = viewDistance(vUv);
+        float ink = edge(vUv, center) * (1.0 - inkBreakup + inkBreakup * noise(px / INK_NOISE_SCALE));
+        ink *= 1.0 - smoothstep(inkFade.x, inkFade.y, center);
+        color = mix(color, inkColor, ink * inkAmount);
+      }
     }
 
     // 紙張：細顆粒、大片深淺、四角變暗
@@ -164,6 +185,7 @@ export function createPaperPost(renderer) {
     cameraNear: { value: 1 },
     cameraFar: { value: 1 },
     exposure: { value: 1 },
+    neutralToneMapping: { value: false },
     inkColor: { value: new THREE.Vector3() },
     inkAmount: { value: 0 },
     inkWidth: { value: 1 },
@@ -205,7 +227,9 @@ export function createPaperPost(renderer) {
   }
 
   function applyStyle(camera) {
-    const p = styleConfig.post
+    const preset = stylePreset()
+    const p = preset.post
+    uniforms.neutralToneMapping.value = preset.toneMapping === 'neutral'
     uniforms.inkColor.value.set(...ink.set(p.ink).getRGB(ink, THREE.SRGBColorSpace).toArray())
     uniforms.inkAmount.value = p.inkAmount
     uniforms.inkWidth.value = p.inkWidth * renderer.getPixelRatio()
@@ -224,9 +248,10 @@ export function createPaperPost(renderer) {
 
   /**
    * 畫一格：主畫面 →（法線圖）→ 後製到螢幕
-   * @param {{ normals: boolean }} options normals：墨線也看法線（多畫一次場景）
+   * @param {{ normals: boolean }} options normals：墨線也看法線（多畫一次場景；目前的風格不畫墨線就不畫）
    */
-  function render(scene, camera, { normals }) {
+  function render(scene, camera, options) {
+    const normals = options.normals && stylePreset().post.inkAmount > 0
     renderer.setRenderTarget(colorTarget)
     renderer.render(scene, camera)
 

@@ -1,9 +1,9 @@
 // 夜晚會亮的東西（spec 9：夜晚窗戶、路燈、聖誕樹燈串亮起）
-// 白天、夜晚的顏色與亮度在 time.js；日夜漸變時 setNightAmount() 一次更新全部
+// 白天、夜晚的顏色與亮度在 time.js（再套上風格的覆寫，stylePreset.js）；日夜漸變時 setNightAmount() 一次更新全部
 import * as THREE from 'three'
 import { styleConfig } from '../config/style.js'
-import { timeConfig } from '../config/time.js'
 import { EFFECTS_LAYER, SELF_LIT } from './postprocess/paperPost.js'
+import { timeValue } from './stylePreset.js'
 
 const HALO_TEXTURE_SIZE = 64 // 光暈貼圖的像素大小
 const HALO_CORE = 0.15 // 光暈中心最亮的範圍（佔半徑的比例）
@@ -30,13 +30,13 @@ const nightColor = new THREE.Color()
 
 /** time.js 裡白天與夜晚的某個數值，依目前的夜晚程度混合 */
 export function nightValue(key) {
-  const day = timeConfig.day[key]
-  return day + (timeConfig.night[key] - day) * amount
+  const day = timeValue('day', key)
+  return day + (timeValue('night', key) - day) * amount
 }
 
 function refresh(material, kind) {
   if (kind.color) {
-    material.color.copy(dayColor.set(timeConfig.day[kind.color])).lerp(nightColor.set(timeConfig.night[kind.color]), amount)
+    material.color.copy(dayColor.set(timeValue('day', kind.color))).lerp(nightColor.set(timeValue('night', kind.color)), amount)
   } else {
     material.color.setScalar(nightValue(kind.brightness))
   }
@@ -109,8 +109,8 @@ export function releaseNight(material) {
   material.dispose()
 }
 
-// 白色的圓形漸層，顏色由材質決定；所有光暈共用
-function getHaloTexture() {
+/** 白色的圓形漸層，顏色由材質決定；所有光暈共用（鳥瞰時角色頭上的標記也用） */
+export function getHaloTexture() {
   if (haloTexture) return haloTexture
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = HALO_TEXTURE_SIZE

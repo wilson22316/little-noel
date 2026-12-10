@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { audioConfig } from '../config/audio.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
+import { styleConfig } from '../config/style.js'
 import { teleportConfig } from '../config/teleport.js'
 import { timeConfig } from '../config/time.js'
 
@@ -21,6 +22,7 @@ function defaults() {
     teleportAnimation: teleportConfig.defaultAnimation, // 傳送動畫：full 完整版／short 短版／skip 跳過
     musicVolume: audioConfig.defaultMusicVolume, // 音樂音量（0～1）
     sfxVolume: audioConfig.defaultSfxVolume, // 音效音量（0～1：環境音和階段 5 的互動音效）
+    style: styleConfig.defaultPreset, // 風格（style.js 的 presets：toy 明亮玩具鎮／paper 紙上雪光，spec 17.5）
   }
 }
 
@@ -40,6 +42,7 @@ function load() {
     if (TELEPORT_ANIMATIONS.includes(saved.teleportAnimation)) result.teleportAnimation = saved.teleportAnimation
     if (isVolume(saved.musicVolume)) result.musicVolume = saved.musicVolume
     if (isVolume(saved.sfxVolume)) result.sfxVolume = saved.sfxVolume
+    if (saved.style in styleConfig.presets) result.style = saved.style
   } catch {
     // 讀不到或格式壞掉就用預設值
   }
