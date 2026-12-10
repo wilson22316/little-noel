@@ -10,6 +10,7 @@ import { movementConfig } from '../config/movement.js'
 import { outerConfig } from '../config/outer.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
+import { rideConfig } from '../config/rides.js'
 import { styleConfig } from '../config/style.js'
 import { teleportConfig } from '../config/teleport.js'
 import { timeConfig } from '../config/time.js'
@@ -31,6 +32,7 @@ const groups = {
   交通工具: vehicleConfig,
   室內: interiorConfig,
   活動: activityConfig,
+  遊樂設施: rideConfig,
   風格: styleConfig,
   日夜: timeConfig,
   繪製: renderConfig,

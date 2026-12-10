@@ -43,6 +43,26 @@ export function brownstoneLayout() {
 }
 
 /**
+ * 正面的窗戶（自己座標系）：每層三扇（一樓左邊那扇是大門），加上半地下的一扇
+ * 階段 7 點房子時窗戶燈閃一下（effects/houseReaction.js）也照這份位置
+ * @returns {{ x: number, y: number, width: number, height: number, z: number }[]} 玻璃的中心、大小、玻璃那一面的 z
+ */
+export function brownstoneWindows() {
+  const h = townConfig.residential.house
+  const { front } = brownstoneLayout()
+  const list = []
+  for (let floor = 0; floor < h.floors; floor++) {
+    const y = h.parlorHeight + floor * h.floorHeight + h.floorHeight / 2
+    for (const column of [-1, 0, 1]) {
+      if (floor === 0 && column === -1) continue
+      list.push({ x: column * h.columnSpacing, y, width: h.windowWidth, height: h.windowHeight, z: front })
+    }
+  }
+  list.push({ x: h.columnSpacing * GARDEN_WINDOW.x, y: h.parlorHeight / 2, width: GARDEN_WINDOW.width, height: GARDEN_WINDOW.height, z: front + GARDEN_PROUD })
+  return list
+}
+
+/**
  * 把一棟 brownstone 的外殼（石階以外）加進 builder（正面朝 +Z、原點在地面中心）
  * @param {object} options
  * @param {string} options.color 外牆顏色
@@ -86,15 +106,8 @@ export function addBrownstone(builder, { color, doorColor, isLit, plaque, door =
     rx: -Math.PI / 2,
   })
 
-  // 窗戶：每層三扇，一樓左邊那扇是大門
-  for (let floor = 0; floor < h.floors; floor++) {
-    const y = h.parlorHeight + floor * h.floorHeight + h.floorHeight / 2
-    for (const column of [-1, 0, 1]) {
-      if (floor === 0 && column === -1) continue
-      addWindow(builder, column * h.columnSpacing, y, h.windowWidth, h.windowHeight, front, isLit())
-    }
-  }
-  addWindow(builder, h.columnSpacing * GARDEN_WINDOW.x, h.parlorHeight / 2, GARDEN_WINDOW.width, GARDEN_WINDOW.height, front + GARDEN_PROUD, isLit())
+  // 窗戶：每層三扇，一樓左邊那扇是大門；半地下一扇
+  for (const w of brownstoneWindows()) addWindow(builder, w.x, w.y, w.width, w.height, w.z, isLit())
 
   // 大門（或門洞）、門楣、花圈
   const doorBottom = h.parlorHeight

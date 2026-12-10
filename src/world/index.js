@@ -9,18 +9,22 @@ import { movementConfig } from '../config/movement.js'
 import { outerConfig } from '../config/outer.js'
 import { playerConfig } from '../config/player.js'
 import { renderConfig } from '../config/render.js'
+import { rideConfig } from '../config/rides.js'
 import { styleConfig } from '../config/style.js'
 import { teleportConfig } from '../config/teleport.js'
 import { timeConfig } from '../config/time.js'
 import { townConfig } from '../config/town.js'
 import { vehicleConfig } from '../config/vehicles.js'
 import { worldConfig } from '../config/world.js'
+import { greetings } from '../data/greetings.js'
 import { getPlace } from '../data/places.js'
 import { createActivities, createActivityContext } from './activities/activities.js'
 import { createBirdsEye, createOrbit, fovForAspect } from './birdsEye/birdsEye.js'
 import { createPlaceLabels } from './birdsEye/labels.js'
 import { createPlayerMarkerModel } from './birdsEye/markerModel.js'
+import { createBubbles } from './bubbles.js'
 import { createCameraRig } from './cameraRig.js'
+import { createClicks } from './clicks.js'
 import { createCollisionWorld } from './collision.js'
 import { createEntrances } from './entrances.js'
 import { createForest } from './forest.js'
@@ -34,6 +38,7 @@ import { setNightAmount } from './nightGlow.js'
 import { angleDifference, createPlayerController } from './player/playerController.js'
 import { createPlayerModel } from './player/playerModel.js'
 import { createPaperPost, EFFECTS_LAYER } from './postprocess/paperPost.js'
+import { createRides } from './rides/rides.js'
 import { createRoads } from './roads.js'
 import { createSky } from './sky.js'
 import { createSnow } from './snow.js'
@@ -103,10 +108,19 @@ export function createWorld({ canvas, stores }) {
   // 互動提示（spec 4.6）：上車、下車，階段 5 的互動（spec 16：室內的寵物、吊飾、寫信…，雪橇在煙囪上方丟禮物）
   const interactions = createInteractions({ store: stores.world })
   const activityContext = createActivityContext(stores)
+  // 遊樂設施（階段 7、spec 18）：區域載入時登記，上車處有互動提示；點東西有反應（只對登記過的東西做射線）
+  const rides = createRides({
+    interactions,
+    onBoard: (id) => startRide(id),
+    onRemove: (removed) => {
+      if (removed === ride) finishRide() // 開發面板重建區域：直接下來
+    },
+  })
+  const clicks = createClicks()
 
   // 小鎮：路燈一直都在；聖誕樹、商店、住宅等區域靠近才載入；可以進去的建築靠近門口才載入室內
-  const entrances = createEntrances({ scene, collision, interactions, context: activityContext })
-  const zones = createZoneLoader({ scene, collision, entrances })
+  const entrances = createEntrances({ scene, collision, interactions, clicks, context: activityContext })
+  const zones = createZoneLoader({ scene, collision, entrances, rides, clicks })
   let streetLightColliders = []
   function rebuildTown() {
     streetLights.build()
@@ -133,10 +147,11 @@ export function createWorld({ canvas, stores }) {
   const input = createInput({
     canvas,
     onToggleView: () => {
-      if (birds.mode === 'off') stores.player.toggleView() // 鳥瞰時 V 沒有作用
+      if (birds.mode === 'off' && !ride && !rideBusy) stores.player.toggleView() // 鳥瞰時、搭遊樂設施時 V 沒有作用
     },
     onInteract: () => (interactPending = true),
     onToggleBirdsEye: () => (birds.mode === 'on' || birds.mode === 'rising' ? leaveBirdsEye() : enterBirdsEye()),
+    onLeaveRide: () => leaveRide(),
   })
 
   // 鳥瞰（spec 17）：鏡頭、角色頭上的標記、3D 地名標籤
@@ -146,6 +161,7 @@ export function createWorld({ canvas, stores }) {
   marker.object.visible = false
   scene.add(marker.object)
   const labels = createPlaceLabels({ camera, canvas, store: stores.world })
+  const bubbles = createBubbles({ camera, canvas, store: stores.world }) // 路人頭上的聖誕問候（spec 18.5）
   let personFov = cameraConfig.fov // 人物視角的垂直視角（applyCamera 依畫面比例算）
   let birdsFov = cameraConfig.birdsEye.fov
 
@@ -157,6 +173,7 @@ export function createWorld({ canvas, stores }) {
     interactions,
     heightAt: player.heightAt,
     loadNear: (x, z) => zones.loadNear(x, z),
+    clicks,
   })
   let vehicleHeading = null // 上一格交通工具的方向（鏡頭跟著轉）
   // 互動與遊戲化（roadmap 階段 5、spec 16）：拿著的東西、送禮物
@@ -218,11 +235,27 @@ export function createWorld({ canvas, stores }) {
   // 路人（roadmap 階段 3）：動態載入，一開始的淡入前載好；人數看畫質，開發面板改了角色設定就重建
   let townsfolkModule = null
   let townsfolk = null
+  // 點路人（spec 18.5）：停下來轉向點的人（鳥瞰時是鏡頭）、揮手、頭上冒出一句問候
+  let lastGreeting = -1
+  clicks.add({
+    test: (raycaster) => townsfolk?.pick(raycaster) ?? null,
+    react(hit) {
+      const viewer = birds.mode === 'on' ? camera.position : player.position
+      townsfolk.greet(hit.index, viewer.x, viewer.z)
+      let pick = Math.floor(Math.random() * (greetings.length - 1))
+      if (pick >= lastGreeting) pick += 1 // 和上一句不一樣
+      lastGreeting = pick
+      const index = hit.index
+      bubbles.show(`townsfolk:${index}`, greetings[pick], (out) => townsfolk.head(index, out), rideConfig.clicks.townsfolk.seconds)
+      return { sound: 'greet' }
+    },
+  })
   function buildTownsfolk() {
     if (!townsfolkModule) return
     if (townsfolk) {
       scene.remove(townsfolk.object)
       townsfolk.dispose()
+      bubbles.clear()
     }
     townsfolk = townsfolkModule.createTownsfolk({ heightAt: player.heightAt, collision })
     townsfolk.setCount(characterConfig.townsfolk.count[stores.settings.quality])
@@ -249,6 +282,8 @@ export function createWorld({ canvas, stores }) {
       await fadeTo(1)
       exitBirdsEyeNow() // 從鳥瞰的地點卡片傳送：黑幕後面直接回到人物視角（spec 17.4）
       vehicles.reset() // 傳送時自動下車，交通工具回到停放處
+      finishRide() // 搭遊樂設施時傳送：直接下來（落點照傳送）
+      stores.world.placeCard = null
       const spot = await arriveAt(target)
       target = queued
       if (target) continue
@@ -289,6 +324,81 @@ export function createWorld({ canvas, stores }) {
     if (queued) teleportTo(queued)
   }
 
+  // 搭遊樂設施（spec 18.1）：淡出 → 坐上去（第一人稱、面向座位的方向）→ 淡入；從鳥瞰的卡片按的話，黑幕後面直接回到人物
+  // 上下車的淡出淡入期間（rideBusy）傳送先不處理，等淡完再說；傳送中、從煙囪進屋時不能上車
+  let ride = null // 正在搭的設施（rides.js 的一筆）
+  let rideBusy = false
+  let rideHeading = null // 上一格座位的方向（鏡頭跟著轉）
+  const seat = { position: new THREE.Vector3(), heading: 0, pitch: 0 }
+  async function startRide(id) {
+    if (ride || rideBusy || teleporting) return
+    rideBusy = true
+    await fadeTo(1)
+    exitBirdsEyeNow()
+    vehicles.reset() // 駕駛中從鳥瞰的卡片上車：交通工具回到停放處（同傳送）
+    stores.world.placeCard = null
+    if (!rides.get(id)) {
+      const park = placePosition(getPlace('park'))
+      await zones.loadNear(park.x, park.z) // 還沒載入（例如一開始載入失敗）：先載入
+    }
+    const next = rides.get(id)
+    if (next) {
+      next.begin()
+      ride = next
+      next.seat(seat)
+      rideHeading = seat.heading
+      player.position.copy(seat.position)
+      player.position.y -= cameraConfig.firstPerson.eyeHeight
+      cameraRig.setView('first')
+      cameraRig.yaw = seat.heading
+      cameraRig.pitch = 0
+      stores.world.ride = id
+    }
+    await fadeTo(0)
+    rideBusy = false
+  }
+
+  // 下來：淡出 → 站到上車處、面向設施，恢復原本的視角 → 淡入（坐完一趟也會自動下來）
+  async function leaveRide() {
+    if (!ride || rideBusy) return
+    rideBusy = true
+    await fadeTo(1)
+    finishRide()
+    await fadeTo(0)
+    rideBusy = false
+  }
+
+  function finishRide() {
+    if (!ride) return
+    const done = ride
+    ride = null
+    rideHeading = null
+    done.end()
+    player.placeAt(done.board.x, done.board.z, done.board.heading)
+    cameraRig.yaw = done.board.heading
+    cameraRig.setView(stores.player.view) // 第三人稱：俯仰角回到預設
+    if (stores.player.view === 'first') cameraRig.pitch = 0
+    stores.world.ride = null
+  }
+
+  // 點了畫面上的一點（spec 18.5）：鳥瞰中、人物視角（只算 maxDistance 以內）都可以；升降途中、黑幕時不算
+  function handleTap(tap) {
+    if ((birds.mode !== 'off' && birds.mode !== 'on') || stores.world.fade > 0) return
+    const limit = rideConfig.clicks.maxDistance
+    const allow = (point, target) => {
+      if (indoors !== null) return target.indoor === true // 屋裡：只點得到室內的東西（射線會穿過牆）
+      return birds.mode === 'on' || point.distanceTo(player.position) <= limit // 人物視角：太遠的不算
+    }
+    const picked = clicks.pick(tap, camera, canvas.getBoundingClientRect(), allow)
+    const result = picked?.target.react(picked.hit)
+    if (!result) return
+    if (result.sound) activityContext.sound(result.sound)
+    if (result.place) {
+      if (birds.mode === 'on') focusPlace(result.place) // 鳥瞰：同點標籤（飛過去、打開卡片）
+      else stores.world.placeCard = result.place
+    }
+  }
+
   // 一開始（spec 17.2、17.6）：先鳥瞰全島（角色站在出生點）；全部的區域、交通工具、路人載入完才淡入
   async function enterWorld() {
     placePlayerAt(worldConfig.spawn.place)
@@ -308,7 +418,7 @@ export function createWorld({ canvas, stores }) {
   const parts = [
     { configs: [worldConfig, styleConfig, outerConfig], apply: rebuildTerrain },
     { configs: [worldConfig, styleConfig, townConfig, outerConfig], apply: roads.build }, // 放射路在郵局、薑餅屋那段斷開（看建築的深度）；外圈的支路
-    { configs: [townConfig, worldConfig, styleConfig, interiorConfig, outerConfig, activityConfig], apply: rebuildTown }, // 室內的互動（階段 5）跟著室內重建
+    { configs: [townConfig, worldConfig, styleConfig, interiorConfig, outerConfig, activityConfig, rideConfig], apply: rebuildTown }, // 室內的互動（階段 5）跟著室內重建；遊樂設施（階段 7）跟著區域重建
     { configs: [styleConfig], apply: () => (sky.applyStyle(), applySurfaceStyle()) },
     { configs: [timeConfig, styleConfig], apply: () => time.apply() }, // 風格預設會覆寫燈光、天空、霧
     { configs: [cameraConfig], apply: applyCamera },
@@ -385,7 +495,7 @@ export function createWorld({ canvas, stores }) {
       applyQuality()
     }
     if (stores.settings.outfit !== appliedOutfit) rebuildPlayerModel() // 換裝
-    cameraRig.setView(stores.player.view)
+    cameraRig.setView(ride ? 'first' : stores.player.view) // 搭遊樂設施時是第一人稱（spec 18.1）
     if (stores.player.interactRequest) {
       stores.player.interactRequest = false
       interactPending = true
@@ -401,8 +511,15 @@ export function createWorld({ canvas, stores }) {
       stores.player.focusTarget = null
       focusPlace(focus)
     }
+    const rideRequest = stores.player.rideRequest
+    if (rideRequest) {
+      stores.player.rideRequest = null
+      if (rideRequest === 'leave') leaveRide()
+      else startRide(rideRequest)
+    }
     const target = stores.player.teleportTarget
-    if (target) {
+    if (target && !rideBusy) {
+      // 上下遊樂設施的淡出淡入中：先留著，淡完再傳送（兩個淡出淡入不能同時跑）
       stores.player.teleportTarget = null
       if (!teleporting) teleportTo(target)
       else {
@@ -421,10 +538,10 @@ export function createWorld({ canvas, stores }) {
   }
 
   // 鳥瞰（spec 17.1）：在室外都可以（走路、駕駛中都行）；室內、傳送中、從煙囪進屋、黑幕沒退時不行
-  // 階段 7 搭遊樂設施時也不行：在這裡加條件
+  // 搭遊樂設施時也不行（spec 18.1）
   let indoors = null // 玩家在哪個地點的屋裡（places.js 的 id），屋外是 null
   function canEnterBirdsEye() {
-    return indoors === null && !teleporting && !(arrival?.active ?? false) && stores.world.fade === 0
+    return indoors === null && !teleporting && !(arrival?.active ?? false) && stores.world.fade === 0 && ride === null && !rideBusy
   }
 
   function enterBirdsEye() {
@@ -524,8 +641,11 @@ export function createWorld({ canvas, stores }) {
   function updatePlayer(dt, elapsed) {
     // 傳送動畫播放中、傳送途中全黑時不能動（才不會離開動畫的落點）：拖曳、縮放照樣讀出來但丟掉，才不會累積到播完
     // 鳥瞰中（含升降途中）角色也不能動：拖曳、縮放、平移、WASD 交給鳥瞰鏡頭（升降途中丟掉）
+    // 搭遊樂設施（spec 18.1）：不能動、可以拖曳看四周（不能縮放）；E 是下來；上下車的淡出淡入中什麼都不能做
     const birdsEye = birds.mode !== 'off'
-    const locked = (arrival?.locked ?? false) || (teleporting && stores.world.fade === 1) || birdsEye
+    const locked = (arrival?.locked ?? false) || (teleporting && stores.world.fade === 1) || birdsEye || rideBusy
+    const tap = input.takeTap()
+    if (tap) handleTap(tap) // 用上一格畫出來的鏡頭（就是玩家點的時候看到的畫面）
     const look = input.takeLook()
     const zoom = input.takeZoom()
     const pan = input.takePan()
@@ -533,12 +653,16 @@ export function createWorld({ canvas, stores }) {
       birds.control({ look, zoom, pan, keys: input.keyboardVector() }, dt, canvas.clientHeight)
     } else if (!locked) {
       cameraRig.rotate(look.dx, look.dy)
-      cameraRig.zoom(zoom.notches, zoom.scale)
+      if (!ride) cameraRig.zoom(zoom.notches, zoom.scale)
     }
     if (interactPending) {
       interactPending = false
-      if (!locked) interactions.trigger()
+      if (!locked) {
+        if (ride) leaveRide()
+        else interactions.trigger()
+      }
     }
+    if (ride && !rideBusy && ride.done) leaveRide() // 坐完一趟：自動下來
 
     // 交通工具：駕駛中玩家跟著交通工具（腳底的位置），下車時站到旁邊
     vehicles.update(dt, { player: player.position, controls: locked ? NO_DRIVE : readDriving(), elapsed, hipHeight: playerModel.hipHeight, paused: birdsEye })
@@ -549,6 +673,14 @@ export function createWorld({ canvas, stores }) {
       player.position.copy(drive.position)
       player.heading = drive.heading
       if (vehicleHeading !== null) cameraRig.yaw += angleDifference(vehicleHeading, drive.heading) // 鏡頭跟著交通工具轉
+    } else if (ride) {
+      // 坐在設施上：玩家（眼睛）跟著座位，鏡頭跟著座位轉
+      ride.seat(seat)
+      player.position.copy(seat.position)
+      player.position.y -= cameraConfig.firstPerson.eyeHeight
+      if (rideHeading !== null) cameraRig.yaw += angleDifference(rideHeading, seat.heading) * rideConfig.lookFollow
+      rideHeading = seat.heading
+      player.heading = cameraRig.yaw
     } else {
       const move = locked ? NO_MOVE : readMovement()
       player.update(dt, { ...move, autoRun: stores.settings.autoRun, indoors: indoors !== null })
@@ -557,7 +689,7 @@ export function createWorld({ canvas, stores }) {
     vehicleHeading = drive?.heading ?? null
     // 互動：駕駛中只有「下車」；飛天雪橇在煙囪上方時換成「丟禮物進煙囪」「從煙囪進屋」（降落中什麼都沒有）
     const sky = drive?.kind === 'sleigh' && vehicles.interaction ? activities.skyPoint(player.position) : null
-    interactions.update(player.position, locked ? null : (sky ?? vehicles.interaction))
+    interactions.update(player.position, locked || ride ? null : (sky ?? vehicles.interaction))
     stores.world.driving = drive?.id ?? null
 
     // 進出室內（spec 7）：外殼和室內的顯示、燈光、下雪
@@ -587,6 +719,7 @@ export function createWorld({ canvas, stores }) {
       limit: entrances.limitCamera,
       extraDistance: drive?.camera.extraDistance ?? 0,
       targetHeight: drive?.camera.targetHeight,
+      pitchOffset: ride ? seat.pitch : 0, // 雲霄飛車：視線跟著軌道的坡度
     })
     // 鳥瞰：鏡頭、霧、陰影、標記、標籤（在人物鏡頭擺好之後，升降時才知道從哪裡飛）
     const birdsAmount = updateBirdsEye(dt, elapsed)
@@ -598,6 +731,7 @@ export function createWorld({ canvas, stores }) {
       (cameraRig.view === 'third' && cameraRig.distance > cameraConfig.thirdPerson.hidePlayerWithin)
     // 傳送動畫：接手鏡頭和玩家外觀（袋子裡不畫、跳出來的弧線）
     if (arrival?.active) arrival.update(dt, { playerObject: playerModel.object, firstPerson: cameraRig.view === 'first' })
+    bubbles.update(dt) // 鏡頭擺好之後才投影
 
     // 寫回 store 給 UI（地圖）用
     stores.player.x = player.position.x
@@ -610,8 +744,8 @@ export function createWorld({ canvas, stores }) {
     // 時間只往前算：一格最多 maxFrameTime 秒，時間倒退（例如時間戳記不連續）時當作 0
     const dt = Math.max(0, Math.min(timer.getDelta(), movementConfig.maxFrameTime))
     syncStores()
+    zones.update(player.position, dt, timer.getElapsed()) // 先讓設施轉好，搭乘時座位和鏡頭才不會慢一格（spec 18）
     updatePlayer(dt, timer.getElapsed())
-    zones.update(player.position, dt, timer.getElapsed())
     townsfolk?.update(dt, { player: player.position })
     updateFade(dt)
     time.update(dt)
@@ -650,6 +784,11 @@ export function createWorld({ canvas, stores }) {
       vehicles,
       interactions,
       activities,
+      rides,
+      clicks,
+      startRide,
+      leaveRide,
+      getRide: () => ride,
       enterChimney,
       placePlayerAt,
       render,

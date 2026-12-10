@@ -3,7 +3,10 @@
 // 玩家擋在前面就停下來等，等太久就掉頭（斜斜地走到另一邊的車道）；同一條車道和前面的人保持距離
 // 只管走路；外觀在 src/world/characters/townsfolkModel.js（之後可整個換成 Blender 模型）
 // 人數看畫質（characters.js townsfolk.count），由 index.js 呼叫 setCount()
+// 階段 7（spec 18.5）：被點到時停下來、轉向點的人、揮手（greet）；點擊判定用身體中間的一顆球（pick），不依賴外觀
+import * as THREE from 'three'
 import { characterConfig } from '../../config/characters.js'
+import { rideConfig } from '../../config/rides.js'
 import { worldConfig } from '../../config/world.js'
 import { getPlace } from '../../data/places.js'
 import { createTownsfolkModel } from '../characters/townsfolkModel.js'
@@ -81,6 +84,9 @@ export function createTownsfolk({ heightAt, collision }) {
       heading: angle + dir * QUARTER,
       speed: between(t.speed),
       wait: 0, // 停在店門口還要看多久
+      greet: 0, // 被點到：還要停下來揮手多久
+      greetX: 0, // 轉向哪裡（點的人）
+      greetZ: 0,
       blocked: 0, // 被玩家擋住多久了
       walked: 0, // 走了多遠（腳步的相位）
       stride: 0, // 腳步的幅度（0～1；停下來時慢慢收回）
@@ -138,7 +144,10 @@ export function createTownsfolk({ heightAt, collision }) {
 
     let target = walkHeading
     let moving = false
-    if (person.wait > 0) {
+    if (person.greet > 0) {
+      person.greet -= dt
+      target = Math.atan2(person.greetX - person.x, person.z - person.greetZ) // 面向點的人
+    } else if (person.wait > 0) {
       person.wait -= dt
       target = person.angle // 面向圈外的店
     } else if (playerAhead(person, player, walkHeading)) {
@@ -180,9 +189,12 @@ export function createTownsfolk({ heightAt, collision }) {
     person.stride += ((moving ? 1 : 0) - person.stride) * (1 - Math.exp(-m.settleRate * dt))
   }
 
+  let clock = 0 // 揮手的節奏
   function pose(person, i) {
     const phase = (person.walked / m.strideLength) * Math.PI
     const legSwing = Math.sin(phase) * m.swing * person.stride
+    const arms = [-legSwing * m.armSwing, legSwing * m.armSwing] // 手和同一邊的腳反方向擺
+    if (person.greet > 0) arms[1] = wave.arm + Math.sin(clock * wave.speed) * wave.swing // 舉起一隻手揮
     model.setPose(i, {
       x: person.x,
       y: person.y,
@@ -190,8 +202,27 @@ export function createTownsfolk({ heightAt, collision }) {
       heading: person.heading,
       bob: Math.abs(Math.cos(phase)) * m.bob * person.stride, // 兩腳併攏時最高（同 playerModel.js）
       legSwing,
-      arms: [-legSwing * m.armSwing, legSwing * m.armSwing], // 手和同一邊的腳反方向擺
+      arms,
     })
+  }
+
+  // 點擊判定（spec 18.5）：身體中間一顆球，回傳最近被打到的人
+  const g = rideConfig.clicks.townsfolk
+  const wave = g.wave
+  const center = new THREE.Vector3()
+  const sphere = new THREE.Sphere()
+  const hitPoint = new THREE.Vector3()
+  function pick(raycaster) {
+    let best = null
+    for (let i = 0; i < count; i++) {
+      const person = people[i]
+      const height = looks[i].height
+      sphere.set(center.set(person.x, person.y + height * g.pickHeight, person.z), height * g.pickRadius)
+      if (!raycaster.ray.intersectSphere(sphere, hitPoint)) continue
+      const distance = hitPoint.distanceTo(raycaster.ray.origin)
+      if (!best || distance < best.distance) best = { index: i, distance, point: hitPoint.clone() }
+    }
+    return best
   }
 
   function setCount(n) {
@@ -216,6 +247,7 @@ export function createTownsfolk({ heightAt, collision }) {
     object: model.object,
     /** 每一格：走路、停下、讓路，再更新外觀 */
     update(dt, { player }) {
+      clock += dt
       for (let i = 0; i < count; i++) {
         step(people[i], dt, player)
         pose(people[i], i)
@@ -223,6 +255,16 @@ export function createTownsfolk({ heightAt, collision }) {
       model.commit()
     },
     setCount,
+    pick,
+    /** 第 i 個人被點到：停下來、轉向 (x, z)、揮手 seconds 秒 */
+    greet(i, x, z) {
+      Object.assign(people[i], { greet: g.seconds, greetX: x, greetZ: z, blocked: 0 })
+    },
+    /** 第 i 個人頭頂上面（對話框的位置） */
+    head(i, out) {
+      const person = people[i]
+      return out.set(person.x, person.y + looks[i].height + g.bubbleHeight, person.z)
+    },
     dispose() {
       for (const person of people) if (person.active) collision.remove(person.collider)
       model.dispose()

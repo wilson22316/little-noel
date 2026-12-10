@@ -2,8 +2,9 @@
 // 鳥瞰時左下的卡片（spec 17.2、17.4）：同一個位置只放一張
 // - 地點介紹卡片：點了地名（標籤或地圖）時，world 打開（world.placeCard）；英文名、中文名、介紹、「傳送到這裡」
 // - 歡迎卡片：一打開網站時；一句操作說明和「回到人物」，可以關掉；回到人物或打開地點卡片後就不再出現
-// 階段 7 要在遊樂園的卡片加「搭摩天輪」這類按鈕：加在 actions（按了交給 world 的 store action）
-import { computed, ref, watch } from 'vue'
+// 階段 7（spec 18）：遊樂園的卡片多了三個搭乘按鈕（ui.js 的 rides.cardButtons，按了直接傳送過去坐好）；
+// 人物視角點到有地點的建築也會打開地點卡片（spec 18.5），手機的左下有搖桿，這時卡片改放上面；搭乘中不顯示
+import { computed, watch } from 'vue'
 import { uiConfig } from '../config/ui.js'
 import { getPlace } from '../data/places.js'
 import { usePlayerStore } from '../stores/player.js'
@@ -15,33 +16,35 @@ const player = usePlayerStore()
 const isTouch = useTouchDevice()
 const text = uiConfig.birdsEye
 
-const welcomeOpen = ref(true)
 watch(
   () => world.birdsEye,
   (mode) => {
-    if (mode === 'returning' || mode === 'off') welcomeOpen.value = false
+    if (mode === 'returning' || mode === 'off') world.welcome = false
   },
 )
 watch(
   () => world.placeCard,
   (id) => {
-    if (id) welcomeOpen.value = false
+    if (id) world.welcome = false
   },
 )
 
-const place = computed(() => (world.birdsEye === 'on' && world.placeCard ? getPlace(world.placeCard) : null))
-const showWelcome = computed(() => !place.value && welcomeOpen.value && world.birdsEye === 'on' && !world.loading)
+const cardShown = computed(() => (world.birdsEye === 'on' || world.birdsEye === 'off') && !world.ride)
+const place = computed(() => (cardShown.value && world.placeCard ? getPlace(world.placeCard) : null))
+const atTop = computed(() => isTouch.value && world.birdsEye === 'off') // 人物視角的手機：左下是搖桿
+const showWelcome = computed(() => !place.value && world.welcome && world.birdsEye === 'on' && !world.loading)
 
 // 地點卡片的按鈕（主要的放第一個）
 const actions = computed(() => {
   if (!place.value) return []
   const id = place.value.id
-  return [{ label: text.teleport, run: () => player.teleport(id) }]
+  const rides = (uiConfig.rides.cardButtons[id] ?? []).map(({ ride, label }) => ({ label, run: () => player.startRide(ride) }))
+  return [{ label: text.teleport, run: () => player.teleport(id) }, ...rides]
 })
 </script>
 
 <template>
-  <section v-if="place" class="card" aria-live="polite" :aria-label="place.nameZh">
+  <section v-if="place" class="card" :class="{ top: atTop }" aria-live="polite" :aria-label="place.nameZh">
     <button type="button" class="close" aria-label="關閉" @click="world.closePlaceCard()">✕</button>
     <h2 class="en">{{ place.name }}</h2>
     <p class="zh">{{ place.nameZh }}</p>
@@ -53,7 +56,7 @@ const actions = computed(() => {
     </div>
   </section>
   <section v-else-if="showWelcome" class="card" :aria-label="text.welcomeTitle">
-    <button type="button" class="close" aria-label="關閉" @click="welcomeOpen = false">✕</button>
+    <button type="button" class="close" aria-label="關閉" @click="world.welcome = false">✕</button>
     <h2 class="title">{{ text.welcomeTitle }}</h2>
     <p class="intro">{{ isTouch ? text.welcome.touch : text.welcome.mouse }}</p>
     <div class="actions">
@@ -83,6 +86,12 @@ const actions = computed(() => {
     width: auto;
     bottom: calc(env(safe-area-inset-bottom) + var(--ui-edge) + var(--ui-corner-height));
   }
+}
+
+/* 人物視角的手機：放在頂部列下面 */
+.card.top {
+  top: calc(env(safe-area-inset-top) + var(--ui-edge) + var(--ui-bar-height) + var(--ui-gap));
+  bottom: auto;
 }
 
 h2,

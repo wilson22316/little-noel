@@ -11,7 +11,9 @@ import LetterDialog from './ui/LetterDialog.vue'
 import MapDialog from './ui/MapDialog.vue'
 import NoticeToast from './ui/NoticeToast.vue'
 import PlaceLabels from './ui/PlaceLabels.vue'
+import RideBar from './ui/RideBar.vue'
 import SettingsDialog from './ui/SettingsDialog.vue'
+import SpeechBubbles from './ui/SpeechBubbles.vue'
 import StartupError from './ui/StartupError.vue'
 import TopBar from './ui/TopBar.vue'
 import ViewToggle from './ui/ViewToggle.vue'
@@ -24,17 +26,19 @@ const panel = ref(null) // 打開的彈窗：'map'／'settings'／null
 <template>
   <StartupError />
   <PlaceLabels />
+  <SpeechBubbles />
   <TopBar @open-settings="panel = 'settings'" />
   <ControlsHint />
   <DeliveryHud />
   <NoticeToast />
   <Joystick />
   <BirdsEyeCard />
+  <RideBar />
   <div class="corner bottom-right">
     <InteractButton />
     <BirdsEyeButton />
     <button type="button" class="ui-button" @click="panel = 'map'">地圖</button>
-    <ViewToggle v-if="world.birdsEye === 'off'" />
+    <ViewToggle v-if="world.birdsEye === 'off' && !world.ride" />
   </div>
   <MapDialog :open="panel === 'map'" @close="panel = null" />
   <SettingsDialog :open="panel === 'settings'" @close="panel = null" />
@@ -43,7 +47,7 @@ const panel = ref(null) // 打開的彈窗：'map'／'settings'／null
 </template>
 
 <style scoped>
-/* 右下角：互動按鈕（上車、下車…）、鳥瞰／回到人物、地圖按鈕、視角切換（鳥瞰時隱藏） */
+/* 右下角：互動按鈕（上車、下車…）、鳥瞰／回到人物、地圖按鈕、視角切換（鳥瞰、搭遊樂設施時隱藏） */
 .corner {
   position: fixed;
   display: flex;

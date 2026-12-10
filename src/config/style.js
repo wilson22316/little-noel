@@ -38,6 +38,8 @@ export const styleConfig = {
     gold: '#f5b82e',
     cream: '#f2e4c6', // 窗框、簷口、窗台
     chimney: '#8f4a3a', // 屋頂的煙囪（磚）
+    windowFlash: '#ffd76e', // 點房子時窗戶閃的燈（階段 7）
+    chimneySmoke: '#eef0f5', // 點房子時煙囪冒的煙（階段 7）
     door: '#6b3f2a',
     homeDoor: '#f5b82e', // 自己的家的大門（和鄰居不一樣）
     stone: '#c9b79a', // 石階、矮牆
@@ -108,6 +110,16 @@ export const styleConfig = {
     saddle: '#d8352b',
     boothStripes: [['#3d6fb8', '#f4f7fc'], ['#d8352b', '#f5b82e']], // 攤位的遮陽棚（每個攤位一組）
     booth: '#f2e4c6',
+    // 雲霄飛車（階段 7）：紅色軌道、白色支柱
+    coasterTrack: '#d8352b',
+    coasterTie: '#9e2620',
+    coasterSupport: '#f4f7fc',
+    coasterCars: ['#f5b82e', '#2f7d50', '#3d6fb8', '#f5b82e'], // 每一節車身（第一節在前面）
+    coasterChassis: '#2b2036',
+    coasterSeat: '#f2e4c6',
+    coasterBar: '#f5b82e',
+    stationRoof: '#d8352b',
+    stationPlatform: '#c9a77a',
     // 聖誕樹農場
     barn: '#b8352b',
     barnTrim: '#f4f7fc',

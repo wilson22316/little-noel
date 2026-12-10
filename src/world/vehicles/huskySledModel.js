@@ -1,8 +1,10 @@
 // 哈士奇雪橇的外觀（交通工具，roadmap 階段 4）：木頭雪橇（前端捲起的滑板、鋪著紅布的床、後面的把手）、拉繩、兩對哈士奇
 // 只管外觀；駕駛、碰撞在 vehicles.js，之後可以整個換成 Blender 模型（roadmap 階段 6）
-// 介面同 vehicles.js 的說明：{ object（原點在地面中間、正面朝 +Z）, seat, pose, update(dt, { elapsed, intensity }), dispose() }
+// 介面同 vehicles.js 的說明：{ object（原點在地面中間、正面朝 +Z）, seat, pose, update(dt, { elapsed, intensity, cheer }), dispose() }
+// cheer（階段 7）：被點到的反應進度（0 沒事、0～1）：狗跳一下、左右扭一扭
 // 玩家站在雪橇後面的滑板上（pose: 'stand'）；狗用 InstancedMesh：背上的毛（每隻不同顏色）和白色的臉、肚子、腳分成兩個
 import * as THREE from 'three'
+import { rideConfig } from '../../config/rides.js'
 import { vehicleConfig } from '../../config/vehicles.js'
 import { addRod, createBuilder, fitMovingBounds, mergePainted } from '../buildings/kit.js'
 import { createMaterial, disposeMaterial } from '../materials.js'
@@ -95,18 +97,21 @@ export function createHuskySledModel() {
   object.add(built.object, ...meshes)
   const dummy = new THREE.Object3D()
 
-  function update(dt, { elapsed, intensity }) {
+  const h = rideConfig.clicks.husky
+  function update(dt, { elapsed, intensity, cheer = 0 }) {
+    const hop = cheer > 0 ? Math.abs(Math.sin(cheer * h.hops * Math.PI)) * h.hop : 0
+    const wiggle = cheer > 0 ? Math.sin(cheer * h.wiggleSpeed) * h.wiggle * (1 - cheer) : 0
     dogs.forEach((dog, i) => {
       const t = elapsed * d.bobSpeed + dog.phase
-      dummy.position.set(dog.x, Math.abs(Math.sin(t)) * d.bob * intensity, dog.z)
-      dummy.rotation.set(Math.cos(t) * d.bob * intensity, 0, 0) // 跑步時前後點頭
+      dummy.position.set(dog.x, Math.abs(Math.sin(t)) * d.bob * intensity + hop, dog.z)
+      dummy.rotation.set(Math.cos(t) * d.bob * intensity, wiggle * (i % 2 ? 1 : -1), 0) // 跑步時前後點頭；被點到時左右扭（相鄰的反方向）
       dummy.updateMatrix()
       for (const mesh of meshes) mesh.setMatrixAt(i, dummy.matrix)
     })
     for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true
   }
   update(0, { elapsed: 0, intensity: 0 })
-  for (const mesh of meshes) fitMovingBounds(mesh, d.bob * 2) // 跑步時上下跳＋前後點頭，都不超過 bob 的兩倍
+  for (const mesh of meshes) fitMovingBounds(mesh, d.bob * 2 + h.hop) // 跑步時上下跳＋前後點頭，都不超過 bob 的兩倍；再加上被點到時跳的高度
 
   return {
     object,

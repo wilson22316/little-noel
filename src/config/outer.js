@@ -74,7 +74,10 @@ export const outerConfig = {
 
   // 遊樂園 Twinkle Park（東北）：摩天輪（大型地標，另外載入）、旋轉木馬、攤位、燈串
   park: {
-    clearings: [{ x: 0, z: -14, radius: 34 }],
+    clearings: [
+      { x: 0, z: -14, radius: 34 },
+      { x: 47, z: -16, radius: 24 }, // 階段 7：雲霄飛車的空地（往港口那一邊加大）
+    ],
     arch: { z: 1.5 },
     plaza: { x: 0, z: -14, radius: 16 }, // 鋪面的廣場
     tree: { x: 0, z: -14, height: 6, bulbs: 36, turns: 3.5 }, // 廣場中間的聖誕樹（bulbs：繞著樹的燈泡數、turns：繞幾圈）
@@ -109,6 +112,59 @@ export const outerConfig = {
       { x: 9, z: -4, facing: -90, sign: 'popcorn' },
     ],
     booth: { width: 3, depth: 2.4, height: 2.6 },
+    // 雲霄飛車（階段 7，spec 18.3）：x、z 是整座雲霄飛車的原點（遊樂園的座標），軌道的點用雲霄飛車自己的座標（方向同遊樂園）
+    coaster: {
+      x: 47,
+      z: -16,
+      // 軌道經過的點（列車照這個順序跑、最後接回第一個點）：x、z、h（軌道面離地多高）
+      // 車站在西邊（朝遊樂園中間），出站往北 → 右轉爬坡往東 → 最高點右轉往南俯衝 → 南邊兩個小坡往西 → 右轉煞車進站
+      track: [
+        { x: -14, z: 9, h: 0.9 },
+        { x: -14, z: 1, h: 0.9 },
+        { x: -14, z: -5, h: 0.9 },
+        { x: -13, z: -10, h: 1.4 },
+        { x: -9, z: -13, h: 2.2 },
+        { x: -4, z: -13.5, h: 4.5 },
+        { x: 3, z: -13.5, h: 9.5 },
+        { x: 8, z: -13.5, h: 13.5 },
+        { x: 11.5, z: -13, h: 14.2 },
+        { x: 14.5, z: -10.5, h: 13.2 },
+        { x: 15, z: -5, h: 9 },
+        { x: 15, z: 1, h: 2.6 },
+        { x: 14.5, z: 6, h: 2.2 },
+        { x: 12, z: 11.5, h: 4.5 },
+        { x: 6, z: 13.5, h: 8 },
+        { x: 0, z: 13.5, h: 3.2 },
+        { x: -5, z: 13.5, h: 6 },
+        { x: -10, z: 13, h: 3 },
+        { x: -13.5, z: 12, h: 1.3 },
+      ],
+      stop: { x: -14, z: -3 }, // 列車停在車站時，第一節車在哪裡
+      gauge: 1, // 兩條軌道的間距
+      rail: 0.07, // 軌道粗細（半徑）
+      spine: { drop: 0.35, radius: 0.16 }, // 軌道下面的主樑：在軌道面下面多深、半徑
+      tieSpacing: 1, // 枕木間距
+      tie: { height: 0.08, depth: 0.14, overhang: 0.16 },
+      support: { spacing: 4, radius: 0.18, minHeight: 1.6, colliderRadius: 0.35 }, // 白色支柱：沿著軌道每隔幾公尺一根、軌道比 minHeight 高才立
+      lowClearance: 2.3, // 軌道比這個低的地方擋人（走不過去），高的地方不擋
+      lowColliderSpacing: 1.5,
+      lowColliderRadius: 0.9,
+      cars: 4, // 一列幾節
+      carSpacing: 2, // 前後兩節的間距（公尺）
+      // 車站：平台在軌道西邊（上車那一側），屋頂蓋住平台和軌道
+      station: {
+        from: 9.5, // 沿著軌道（雲霄飛車座標的 z）從哪裡到哪裡
+        to: -5.5,
+        platform: { width: 2.4, height: 0.95 }, // 平台寬（往西）、高
+        roof: { height: 4.2, thickness: 0.25, overhang: 0.5, snow: 0.12 },
+        post: 0.14, // 柱子半徑
+        posts: 3, // 每一邊幾根柱子
+        steps: 3, // 平台往西的台階數
+        stepRun: 0.4, // 每階的深度
+        sign: { width: 4.2, height: 0.8 },
+        boardOut: 1.5, // 上車處在台階外面多遠
+      },
+    },
   },
 
   // 聖誕樹農場 Evergreen Tree Farm（西北）：一排排的聖誕樹、紅色穀倉、木頭圍籬

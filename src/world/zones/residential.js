@@ -1,14 +1,17 @@
 // 區域：住宅區 Brownstone Row（spec 2.2、2.3）
 // 沿第 2 圈外側排成弧形、面向中心，放射路兩側空出來；最靠近「自己的家」方位的那一棟就是自己的家（排法在 layout.js 的 brownstoneRow）
 // 自己的家可以進去（spec 7）：外殼另外合併（進屋時隱藏）、大門會開、石階可以走上去
+// 點房子（階段 7、spec 18.5）：自己的家打開地點卡片，其他鄰居的窗戶閃燈、煙囪冒煙
 import * as THREE from 'three'
 import { styleConfig } from '../../config/style.js'
 import { townConfig } from '../../config/town.js'
 import { worldConfig } from '../../config/world.js'
+import { rideConfig } from '../../config/rides.js'
 import { getPlace } from '../../data/places.js'
 import { addBrownstone, addStoop, addWreath, brownstoneLayout } from '../buildings/brownstone.js'
 import { createDoor } from '../buildings/door.js'
 import { createBuilder, createFrame, placeColliders } from '../buildings/kit.js'
+import { createHouseReaction } from '../effects/houseReaction.js'
 import { brownstoneRow, facingCenter, residentialRoads } from '../layout.js'
 import { createRandom } from '../noise.js'
 
@@ -29,7 +32,8 @@ export function createZone() {
   const floors = []
   let homeAt = null
   let homeShell = []
-  brownstoneRow().forEach(({ at, home: isHome }, i) => {
+  const row = brownstoneRow()
+  row.forEach(({ at, home: isHome }, i) => {
     const shellBuilder = isHome ? homeBuilder : builder
     shellBuilder.begin(at)
     const shell = addBrownstone(shellBuilder, {
@@ -81,6 +85,25 @@ export function createZone() {
   const homeBuilt = homeBuilder.build()
   const group = new THREE.Group()
   group.add(built.object, homeBuilt.object, doorFrame)
+
+  // 點到的地方離哪一棟最近（太遠的不算，例如路牌）
+  const reaction = createHouseReaction()
+  group.add(reaction.object)
+  const click = {
+    object: group, // 煙和閃燈在效果圖層，射線打不到
+    react(hit) {
+      let nearest = null
+      let best = rideConfig.clicks.houseReach
+      for (const house of row) {
+        const distance = Math.hypot(hit.point.x - house.at.x, hit.point.z - house.at.z)
+        if (distance < best) [nearest, best] = [house, distance]
+      }
+      if (!nearest) return null
+      if (nearest.home) return { place: 'home', sound: 'tap' }
+      reaction.play(nearest.at)
+      return { sound: 'puff' }
+    },
+  }
   return {
     object: group,
     colliders,
@@ -96,10 +119,15 @@ export function createZone() {
         bounds: { halfWidth: house.width / 2, halfDepth: house.depth / 2, height: top },
       },
     ],
+    clicks: [click],
+    update(dt) {
+      reaction.update(dt)
+    },
     dispose() {
       built.dispose()
       homeBuilt.dispose()
       door.dispose()
+      reaction.dispose()
     },
   }
 }

@@ -4,6 +4,7 @@
 //   seat（座位上坐的位置，自己的座標）, update(elapsed, intensity), dispose() }
 // 飛天馴鹿雪橇（交通工具，階段 4）也用這個外觀：santa: false 時座位空著給玩家坐，韁繩綁在前面的擋板上
 import * as THREE from 'three'
+import { rideConfig } from '../../config/rides.js'
 import { teleportConfig } from '../../config/teleport.js'
 import { createBuilder } from '../buildings/kit.js'
 import { createSantaModel } from '../characters/santaModel.js'
@@ -131,6 +132,7 @@ export function createSleighModel({ santa: withSanta = true } = {}) {
 
   // 馴鹿的位置；拉馴鹿的兩根桿子、聖誕老人手上的韁繩
   const r = s.reindeer
+  const n = rideConfig.clicks.reindeer
   const k = r.length / DEER_SIZE
   const deerZ = L / 2 + r.ahead + r.length / 2
   const deerSpots = Array.from({ length: r.count }, (_, i) => ({
@@ -168,13 +170,17 @@ export function createSleighModel({ santa: withSanta = true } = {}) {
     object,
     cargo: new THREE.Vector3(0, s.bodyLift + s.cargo.y, s.cargo.z),
     seat,
-    /** 每格：馴鹿奔跑、聖誕老人揮手；intensity 是奔跑的程度（0 = 停在地上站著、1 = 在空中奔跑） */
-    update(elapsed, intensity = 1) {
+    /**
+     * 每格：馴鹿奔跑、聖誕老人揮手；intensity 是奔跑的程度（0 = 停在地上站著、1 = 在空中奔跑）
+     * cheer（階段 7）：被點到的反應進度（0 沒事、0～1）：馴鹿點頭
+     */
+    update(elapsed, intensity = 1, cheer = 0) {
       santa?.update(elapsed)
+      const nod = cheer > 0 ? Math.sin(cheer * n.nods * Math.PI * 2) * n.nod * (1 - cheer) : 0
       for (const d of deer) {
         const t = elapsed * r.bobSpeed + d.phase
         d.built.object.position.y = d.spot.y - (1 - intensity) * r.standDrop + Math.sin(t) * r.bob * intensity
-        d.built.object.rotation.x = Math.cos(t) * r.pitch * intensity
+        d.built.object.rotation.x = Math.cos(t) * r.pitch * intensity + nod
       }
     },
     dispose() {

@@ -87,6 +87,15 @@ export const audioConfig = {
         { type: 'bell', notes: [1046.5, 1318.5, 1568, 2093], gap: 0.1, level: 0.2, decay: 1.2 },
         { type: 'bell', notes: [2637, 3136, 3520, 4186], gap: 0.05, level: 0.08, decay: 0.5, delay: 0.45 },
       ],
+      // 階段 7 點東西（spec 18.5）
+      // 點建築打開地點卡片：輕輕「啵」一聲
+      tap: [{ type: 'tone', wave: 'sine', from: 900, to: 520, seconds: 0.09, attack: 0.004, level: 0.25, filter: 2000 }],
+      // 點路人：兩聲上揚的小鈴（打招呼）
+      greet: [{ type: 'bell', notes: [1318.5, 1760], gap: 0.09, level: 0.16, decay: 0.5 }],
+      // 點麋鹿：雪橇鈴搖兩下
+      jingle: [{ type: 'bell', notes: [3136, 3520, 3136, 3520], gap: 0.05, level: 0.08, decay: 0.25 }],
+      // 點鄰居的房子：煙囪「噗」一聲
+      puff: [{ type: 'noise', from: 900, to: 250, q: 0.8, seconds: 0.4, attack: 0.02, level: 0.5 }],
     },
   },
 }

@@ -2,9 +2,12 @@
 // 玩家靠近（或傳送前）才載入；載入後放進場景、加上碰撞、地板和可以進去的建築
 // 只載入已經蓋好的地點（phase 不超過 builtPhase）
 // 階段 6：一打開就鳥瞰全島，所以一開始就用 loadAll() 全部載入（spec 17.6）；靠近才載入的規則留著，loadAll 失敗的區域靠近時會再試
+// 階段 7：區域裡的遊樂設施登記到 rides；區域的建築可以點（spec 18.5）：點到了打開最近的地點的卡片（區域可以自己給 clicks 換掉）
 import { outerConfig } from '../config/outer.js'
+import { rideConfig } from '../config/rides.js'
 import { townConfig } from '../config/town.js'
 import { getPlace } from '../data/places.js'
+import { groundHeight } from './ground.js'
 import { isBuilt, placePosition } from './layout.js'
 
 // 區域清單：places 是這一區包含的地點（用來算距離），load 載入區域模組（模組要匯出 createZone()）
@@ -19,6 +22,7 @@ const zoneList = [
   { places: ['ski'], load: () => import('./zones/skiSlopes.js'), distance: () => outerConfig.zoneLoadDistance },
   { places: ['park'], load: () => import('./zones/twinklePark.js'), distance: () => outerConfig.zoneLoadDistance },
   { places: ['park'], load: () => import('./zones/ferrisWheel.js'), distance: () => outerConfig.landmarkLoadDistance },
+  { places: ['park'], load: () => import('./zones/coaster.js'), distance: () => outerConfig.zoneLoadDistance },
   { places: ['tree-farm'], load: () => import('./zones/treeFarm.js'), distance: () => outerConfig.zoneLoadDistance },
   { places: ['lake-cabin'], load: () => import('./zones/lakeCabin.js'), distance: () => outerConfig.zoneLoadDistance },
   { places: ['harbor'], load: () => import('./zones/hollyHarbor.js'), distance: () => outerConfig.zoneLoadDistance },
@@ -26,13 +30,16 @@ const zoneList = [
 
 /**
  * createZone() 回傳 { object, colliders（世界座標）, dispose(), update?(dt, elapsed),
- *   floors?（有高度的地板，世界座標）, entrances?（可以進去的建築，見 entrances.js） }
+ *   floors?（有高度的地板，世界座標）, entrances?（可以進去的建築，見 entrances.js）,
+ *   rides?（遊樂設施，見 rides/rides.js）, clicks?（可以點的東西，見 clicks.js；沒給就是「點建築打開地點卡片」） }
  * @param {object} options
  * @param {THREE.Scene} options.scene
  * @param {object} options.collision 碰撞世界（collision.js）
  * @param {object} options.entrances 可以進去的建築（entrances.js）
+ * @param {object} options.rides 遊樂設施（rides/rides.js）
+ * @param {object} options.clicks 可以點的東西（clicks.js）
  */
-export function createZoneLoader({ scene, collision, entrances }) {
+export function createZoneLoader({ scene, collision, entrances, rides, clicks }) {
   const requests = new Map() // 區域 → 載入中或已載入的 Promise
   const mounted = new Map() // 區域 → { module, zone }
 
@@ -45,17 +52,46 @@ export function createZoneLoader({ scene, collision, entrances }) {
     )
   }
 
+  // 點到區域裡的建築：離這一區的哪個地點最近就打開那個地點的卡片；地面上的鋪面、道路不算
+  // 一區有好幾個地點（內圈的三家店）時，要在那個地點的 placeRadius 以內（路燈、路牌不算）
+  function placeClick(entry, zone) {
+    const c = rideConfig.clicks
+    return {
+      object: zone.object,
+      react(hit) {
+        const { x, y, z } = hit.point
+        if (y - groundHeight(x, z) < c.minHeight) return null
+        let best = null
+        let bestDistance = Infinity
+        for (const id of entry.places) {
+          const p = placePosition(getPlace(id))
+          const d = Math.hypot(p.x - x, p.z - z)
+          const near = entry.places.length === 1 || d < c.placeRadius
+          if (near && d < bestDistance) {
+            best = id
+            bestDistance = d
+          }
+        }
+        return best ? { place: best, sound: 'tap' } : null
+      },
+    }
+  }
+
   function mount(entry, module) {
     const zone = module.createZone()
     scene.add(zone.object)
     for (const c of zone.colliders) collision.add(c)
     for (const f of zone.floors ?? []) collision.addFloor(f)
     for (const e of zone.entrances ?? []) entrances.add(e)
-    mounted.set(entry, { module, zone })
+    for (const r of zone.rides ?? []) rides.add(r)
+    const zoneClicks = (zone.clicks ?? [placeClick(entry, zone)]).map((c) => clicks.add(c))
+    mounted.set(entry, { module, zone, clicks: zoneClicks })
   }
 
   function unmount(entry) {
-    const { zone } = mounted.get(entry)
+    const { zone, clicks: zoneClicks } = mounted.get(entry)
+    for (const c of zoneClicks) clicks.remove(c)
+    for (const r of zone.rides ?? []) rides.remove(r)
     for (const e of zone.entrances ?? []) entrances.remove(e)
     scene.remove(zone.object)
     for (const c of zone.colliders) collision.remove(c)

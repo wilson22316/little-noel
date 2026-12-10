@@ -1,4 +1,4 @@
-// 玩家狀態：位置與面向由 world 寫入、UI 讀取；UI 的操作（切換視角、傳送、搖桿、互動按鈕、鳥瞰）透過這裡交給 world
+// 玩家狀態：位置與面向由 world 寫入、UI 讀取；UI 的操作（切換視角、傳送、搖桿、互動按鈕、鳥瞰、遊樂設施）透過這裡交給 world
 import { defineStore } from 'pinia'
 
 export const usePlayerStore = defineStore('player', {
@@ -12,6 +12,7 @@ export const usePlayerStore = defineStore('player', {
     interactRequest: false, // 按了互動按鈕（上車、下車…）；world 處理後清成 false
     birdsEyeRequest: null, // 鳥瞰（spec 17）：'enter' 進鳥瞰／'leave' 回到人物；world 處理後清成 null（不能進鳥瞰時不理）
     focusTarget: null, // 鳥瞰時點了地名（標籤或地圖）：鏡頭飛過去、打開地點卡片；world 處理後清成 null
+    rideRequest: null, // 遊樂設施（spec 18）：設施 id 是坐上去（鳥瞰的卡片按的）、'leave' 是下來；world 處理後清成 null
   }),
   actions: {
     toggleView() {
@@ -33,6 +34,14 @@ export const usePlayerStore = defineStore('player', {
     /** 鳥瞰時點地名：鏡頭飛過去、打開地點介紹卡片（不傳送） */
     focusPlace(placeId) {
       this.focusTarget = placeId
+    },
+    /** 搭遊樂設施（傳送過去直接坐上去） */
+    startRide(rideId) {
+      this.rideRequest = rideId
+    },
+    /** 從遊樂設施下來 */
+    leaveRide() {
+      this.rideRequest = 'leave'
     },
   },
 })

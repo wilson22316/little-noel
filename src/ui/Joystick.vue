@@ -1,7 +1,7 @@
 <script setup>
 // 手機虛擬搖桿（spec 4.2）：推的方向與距離寫進 player store，world 讀取後移動角色
-// 輕推是走、推到底是跑（門檻在 src/config/movement.js）；鳥瞰時角色不能動，搖桿隱藏（spec 17.1）
-import { reactive, ref, watch } from 'vue'
+// 輕推是走、推到底是跑（門檻在 src/config/movement.js）；鳥瞰時、搭遊樂設施時角色不能動，搖桿隱藏（spec 17.1、18.1）
+import { computed, reactive, ref, watch } from 'vue'
 import { uiConfig } from '../config/ui.js'
 import { usePlayerStore } from '../stores/player.js'
 import { useWorldStore } from '../stores/world.js'
@@ -56,18 +56,16 @@ function onUp(event) {
   if (event.pointerId === activePointer) release()
 }
 
-// 推著搖桿時進了鳥瞰：搖桿消失，放開（不然回到人物時角色會自己走）
-watch(
-  () => world.birdsEye,
-  (mode) => {
-    if (mode !== 'off') release()
-  },
-)
+// 推著搖桿時進了鳥瞰或坐上遊樂設施：搖桿消失，放開（不然回來時角色會自己走）
+const shown = computed(() => isTouch.value && world.birdsEye === 'off' && !world.ride)
+watch(shown, (value) => {
+  if (!value) release()
+})
 </script>
 
 <template>
   <div
-    v-if="isTouch && world.birdsEye === 'off'"
+    v-if="shown"
     class="joystick"
     :style="{
       '--size': `${size}px`,

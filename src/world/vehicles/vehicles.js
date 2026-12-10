@@ -6,8 +6,10 @@
 // - 開車、雪橇：前後是油門、左右是轉向；碰撞用沿著車身的幾個圓（config 的 colliders）；駕駛中建築的入口整棟擋住，不能開進室內
 // - 飛天雪橇：上車就起飛到固定高度（空中不碰撞，但不會飛出島外），下車時找下方的空地降落
 // - 傳送時自動下車，全部回到停放處（reset）
+// - 階段 7：拉雪橇的動物可以點（spec 18.5）：哈士奇跳一下、扭一扭，馴鹿點頭；外觀的 update 多一個 cheer（0 沒事、0～1 反應的進度）
 import * as THREE from 'three'
 import { movementConfig } from '../../config/movement.js'
+import { rideConfig } from '../../config/rides.js'
 import { vehicleConfig } from '../../config/vehicles.js'
 import { worldConfig } from '../../config/world.js'
 import { getPlace } from '../../data/places.js'
@@ -21,10 +23,15 @@ const MODEL_ORDER = 'YXZ' // 外觀先轉方向、再前後傾、最後左右傾
 const EPSILON = 1e-6
 
 // 各種交通工具的外觀模組（動態載入）
+// react：點到拉雪橇的動物時的反應（rides.js 的 clicks 裡的哪一組、播什麼音效）
 const KINDS = {
   car: { load: () => import('./redCarModel.js').then((m) => () => m.createRedCarModel()) },
-  sled: { load: () => import('./huskySledModel.js').then((m) => () => m.createHuskySledModel()) },
-  sleigh: { load: () => import('../teleport/sleighModel.js').then((m) => () => adaptSleigh(m.createSleighModel({ santa: false }))), flying: true },
+  sled: { load: () => import('./huskySledModel.js').then((m) => () => m.createHuskySledModel()), react: { cheer: 'husky', sound: 'woof' } },
+  sleigh: {
+    load: () => import('../teleport/sleighModel.js').then((m) => () => adaptSleigh(m.createSleighModel({ santa: false }))),
+    flying: true,
+    react: { cheer: 'reindeer', sound: 'jingle' },
+  },
 }
 
 /**
@@ -35,8 +42,9 @@ const KINDS = {
  * @param {object} options.interactions 互動提示（interactions.js）
  * @param {(x: number, z: number) => number} options.heightAt 腳下的高度（地形或地板）
  * @param {(x: number, z: number) => Promise} options.loadNear 等某個位置附近的區域載入（降落前）
+ * @param {object} options.clicks 可以點的東西（clicks.js）
  */
-export function createVehicles({ scene, collision, entrances, interactions, heightAt, loadNear }) {
+export function createVehicles({ scene, collision, entrances, interactions, heightAt, loadNear, clicks }) {
   const list = vehicleData.map((data) => {
     const vehicle = {
       data,
@@ -51,6 +59,8 @@ export function createVehicles({ scene, collision, entrances, interactions, heig
       roll: 0, // 外觀的左右傾（正的是左邊往上）
       colliders: [], // 停著時的碰撞物
       flight: null, // 飛天雪橇在空中：{ phase: 'takeoff'／'cruise'／'landing', startY, target }
+      cheer: 0, // 被點到的反應還剩幾秒
+      click: null, // 可以點（clicks.js）
     }
     vehicle.point = interactions.add({
       kind: 'board',
@@ -338,6 +348,16 @@ export function createVehicles({ scene, collision, entrances, interactions, heig
         v.model = create()
         v.model.object.rotation.order = MODEL_ORDER
         scene.add(v.model.object)
+        const react = v.kind.react
+        if (react) {
+          v.click = clicks.add({
+            object: v.model.object,
+            react() {
+              v.cheer = rideConfig.clicks[react.cheer].seconds
+              return { sound: react.sound }
+            },
+          })
+        }
       })
       .catch((error) => {
         v.loading = false // 下次靠近再試
@@ -351,7 +371,9 @@ export function createVehicles({ scene, collision, entrances, interactions, heig
     o.rotation.set(v.pitch, Math.PI - v.heading, v.roll) // 外觀面向 +Z，換成方位角
     const s = settingsOf(v)
     const moving = v === driving ? Math.min(1, Math.abs(v.speed) / s.maxSpeed + (v.flight ? 1 : 0)) : 0
-    v.model.update(dt, { speed: v.speed, steer: v.steer, elapsed, intensity: moving })
+    v.cheer = Math.max(0, v.cheer - dt)
+    const cheer = v.cheer > 0 ? 1 - v.cheer / rideConfig.clicks[v.kind.react.cheer].seconds : 0
+    v.model.update(dt, { speed: v.speed, steer: v.steer, elapsed, intensity: moving, cheer })
   }
 
   // 一開始全部停在停放處
@@ -438,6 +460,10 @@ export function createVehicles({ scene, collision, entrances, interactions, heig
           v.model = null
           v.loading = false
         }
+        if (v.click) {
+          clicks.remove(v.click)
+          v.click = null
+        }
         park(v, v.position.x, v.position.z, v.heading)
       }
     },
@@ -468,9 +494,9 @@ export function createVehicles({ scene, collision, entrances, interactions, heig
   }
 }
 
-// 傳送動畫的雪橇外觀換成交通工具的介面：座位、坐著、馴鹿依飛行的程度奔跑
+// 傳送動畫的雪橇外觀換成交通工具的介面：座位、坐著、馴鹿依飛行的程度奔跑、被點到點頭
 function adaptSleigh(model) {
-  return { ...model, pose: 'sit', update: (dt, { elapsed, intensity }) => model.update(elapsed, intensity) }
+  return { ...model, pose: 'sit', update: (dt, { elapsed, intensity, cheer }) => model.update(elapsed, intensity, cheer) }
 }
 
 function approach(value, target, maxStep) {

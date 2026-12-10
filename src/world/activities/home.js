@@ -215,6 +215,7 @@ export function createHomeActivities({ anchors, floorY, context }) {
   return {
     object,
     interactions,
+    clicks: pets.clicks, // 點小狗小貓（spec 18.5）：反應同「摸摸」「戳一戳」
     update(dt, elapsed, { player }) {
       now = elapsed
       pets.update(dt, elapsed, player)

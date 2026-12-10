@@ -1,7 +1,9 @@
 // 遊樂園的摩天輪（spec 2.2、14）：大型地標，從整座島都看得到，所以和遊樂園其他東西分開、從很遠就載入（outer.js 的 landmarkLoadDistance）
 // 輪子的面朝向中心（從市區看得到整個圓）；輪框、輻條、燈泡一起轉，車廂（InstancedMesh）吊在輪框上、一直保持直立
+// 階段 7（spec 18.2）：可以搭（rides/rides.js）：坐進最靠近底部的車廂，轉一圈自動下來
 import * as THREE from 'three'
 import { outerConfig } from '../../config/outer.js'
+import { rideConfig } from '../../config/rides.js'
 import { styleConfig } from '../../config/style.js'
 import { getPlace } from '../../data/places.js'
 import { addRod, createBuilder, fitMovingBounds, mergePainted, placeColliders } from '../buildings/kit.js'
@@ -88,8 +90,48 @@ export function createZone() {
   local.rotation.y = frame.ry
   local.add(site)
 
+  // 搭摩天輪（spec 18.2）：坐進最靠近底部的車廂，跟著轉一圈；眼睛在車廂的窗戶那一段，面向市區（摩天輪自己的 +Z）
+  const r = rideConfig.ferrisWheel
+  const eye = new THREE.Object3D()
+  site.add(eye)
+  const board = frameToWorld(frame, w.x, w.z + r.boardZ)
+  let angle = 0
+  let gondola = -1 // 搭的是第幾個車廂（沒人搭是 -1）
+  let rideTime = 0
+  const ride = {
+    id: 'ferris-wheel',
+    kind: 'rideWheel',
+    board: { x: board.x, z: board.z, heading: -frame.ry }, // 面向摩天輪（摩天輪自己的 -Z 換成方位角）
+    begin() {
+      // 最靠近正下方（-90°）的車廂
+      let best = Infinity
+      for (let i = 0; i < w.spokes; i++) {
+        const off = Math.abs(((((i / w.spokes) * TAU + angle + Math.PI / 2) % TAU) + TAU + Math.PI) % TAU - Math.PI)
+        if (off < best) {
+          best = off
+          gondola = i
+        }
+      }
+      rideTime = 0
+    },
+    seat(out) {
+      const a = (gondola / w.spokes) * TAU + angle
+      eye.position.set(Math.cos(a) * w.radius, w.hub + Math.sin(a) * w.radius - r.eye, 0)
+      eye.getWorldPosition(out.position)
+      out.heading = Math.PI - frame.ry // 摩天輪自己的 +Z 換成方位角
+      out.pitch = 0
+      return out
+    },
+    get done() {
+      return rideTime >= (r.turns * TAU) / w.speed
+    },
+    end() {
+      gondola = -1
+    },
+  }
+
   function update(elapsed) {
-    const angle = elapsed * w.speed
+    angle = elapsed * w.speed
     pivot.rotation.z = angle
     gondolas.update(angle)
   }
@@ -99,8 +141,10 @@ export function createZone() {
     object: local,
     // 輪子下方整塊不能走進去（最低的車廂離地不高）
     colliders: placeColliders([{ type: 'box', x: w.x, z: w.z, halfWidth: w.legSpread, halfDepth: AXLE.half + w.gondola.depth / 2 }], frame),
+    rides: [ride],
     update(dt, elapsed) {
       update(elapsed)
+      if (gondola >= 0) rideTime += dt
     },
     dispose() {
       baseBuilt.dispose()

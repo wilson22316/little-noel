@@ -15,7 +15,11 @@ export const useWorldStore = defineStore('world', {
     birdsEye: 'off', // off 人物視角／rising 升上去／on 鳥瞰／returning 飛回人物
     canBirdsEye: false, // 現在能不能進鳥瞰（室內、傳送中、從煙囪進屋時不能），介面照著顯示「鳥瞰」按鈕
     labels: [], // 3D 地名標籤：[{ id, x, y（畫面上的 CSS 像素，標籤底部中間）, shown, opacity }]，鳥瞰中 world 每格更新
-    placeCard: null, // 打開的地點介紹卡片（places.js 的 id）；鳥瞰時點地名由 world 打開，介面的關閉按鈕關掉
+    placeCard: null, // 打開的地點介紹卡片（places.js 的 id）；鳥瞰時點地名、點到有地點的建築由 world 打開，介面的關閉按鈕關掉
+    welcome: true, // 一打開時的歡迎卡片還開著（介面自己關；鳥瞰的操作提示在卡片裡，這時上方的提示不顯示）
+    // 遊樂互動（spec 18）
+    ride: null, // 正在搭的遊樂設施 id（ui.js 的 rides.names），沒有是 null
+    bubbles: [], // 頭上的對話框：[{ id, text, x, y（畫面上的 CSS 像素，對話框底部中間） }]（路人的聖誕問候）
   }),
   actions: {
     /** 關掉地點介紹卡片 */

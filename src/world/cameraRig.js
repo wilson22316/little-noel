@@ -60,15 +60,17 @@ export function createCameraRig(camera) {
    *   從 target 往 direction 最多能退多遠（室內的牆）
    * @param {number} [options.extraDistance] 第三人稱再拉遠多少（駕駛交通工具時）
    * @param {number} [options.targetHeight] 第三人稱看向腳底以上多高（沒給就用 config）
+   * @param {number} [options.pitchOffset] 第一人稱的俯仰角再加多少（弧度；搭雲霄飛車時跟著軌道的坡度，spec 18.3）
    */
-  function update(dt, player, { followAmount, limit, extraDistance = 0, targetHeight }) {
+  function update(dt, player, { followAmount, limit, extraDistance = 0, targetHeight, pitchOffset = 0 }) {
     const third = cameraConfig.thirdPerson
     if (view === 'third' && followAmount > 0 && third.followRate > 0) {
       const t = 1 - Math.exp(-third.followRate * followAmount * dt)
       yaw += angleDifference(yaw, player.heading) * t
     }
 
-    lookDirection.set(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), -Math.cos(pitch) * Math.cos(yaw))
+    const lookPitch = view === 'third' ? pitch : pitch + pitchOffset
+    lookDirection.set(Math.cos(lookPitch) * Math.sin(yaw), Math.sin(lookPitch), -Math.cos(lookPitch) * Math.cos(yaw))
 
     if (view === 'third') {
       const smooth = 1 - Math.exp(-third.zoom.smoothing * dt)
@@ -134,6 +136,10 @@ export function createCameraRig(camera) {
     },
     set yaw(value) {
       yaw = value
+    },
+    /** 俯仰角（弧度，正的是往上看）；搭遊樂設施時歸零（spec 18.1） */
+    set pitch(value) {
+      pitch = value
     },
     /** 第三人稱時鏡頭離角色多遠（公尺） */
     get distance() {

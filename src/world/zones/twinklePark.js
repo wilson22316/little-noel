@@ -1,8 +1,10 @@
 // 區域：遊樂園 Twinkle Park（外圈東北，spec 2.2）
 // 拐杖糖拱門、鋪面的廣場、中間的聖誕樹（四周一圈路燈拉燈串）、旋轉木馬（會轉、木馬上下）、售票亭和爆米花攤
-// 摩天輪是大型地標，從整座島都看得到，另外載入（ferrisWheel.js）
+// 摩天輪是大型地標，從整座島都看得到，另外載入（ferrisWheel.js）；雲霄飛車另外一個區域模組（coaster.js）
+// 階段 7：旋轉木馬可以搭（spec 18.4）
 import * as THREE from 'three'
 import { outerConfig } from '../../config/outer.js'
+import { rideConfig } from '../../config/rides.js'
 import { styleConfig } from '../../config/style.js'
 import { townConfig } from '../../config/town.js'
 import { getPlace } from '../../data/places.js'
@@ -71,6 +73,7 @@ export function createZone() {
   const carousel = createCarousel(p.carousel)
   carousel.object.position.set(p.carousel.x, ground(p.carousel.x, p.carousel.z), p.carousel.z)
   colliders.push({ type: 'circle', x: p.carousel.x, z: p.carousel.z, r: p.carousel.radius })
+  const ride = createCarouselRide(carousel, p, frame)
 
   const built = builder.build()
   const local = new THREE.Group()
@@ -81,8 +84,10 @@ export function createZone() {
   return {
     object: local,
     colliders: placeColliders(colliders, frame),
+    rides: [ride],
     update(dt, elapsed) {
       carousel.update(elapsed)
+      if (carousel.horse >= 0) ride.rideTime += dt
     },
     dispose() {
       built.dispose()
@@ -106,6 +111,45 @@ function addTree(builder, t, y) {
   }
   builder.lamp(new THREE.OctahedronGeometry(TREE.star), { x: t.x, y: y + t.height + TREE.star, z: t.z })
   return { type: 'circle', x: t.x, z: t.z, r: TREE.colliderRadius * scale }
+}
+
+// 搭旋轉木馬（spec 18.4）：上車處在平台朝廣場中間的那一邊；坐上那時離上車處最近的木馬，轉 turns 圈
+function createCarouselRide(carousel, p, frame) {
+  const r = rideConfig.carousel
+  const c = p.carousel
+  const toPlaza = new THREE.Vector2(p.plaza.x - c.x, p.plaza.z - c.z).normalize()
+  const reach = c.radius + r.boardOut
+  const board = frameToWorld(frame, c.x + toPlaza.x * reach, c.z + toPlaza.y * reach)
+  const center = frameToWorld(frame, c.x, c.z)
+  const spot = new THREE.Vector3()
+  const ride = {
+    id: 'carousel',
+    kind: 'rideCarousel',
+    board: { x: board.x, z: board.z, heading: Math.atan2(center.x - board.x, board.z - center.z) }, // 面向旋轉木馬
+    rideTime: 0,
+    begin() {
+      let best = Infinity
+      for (let i = 0; i < c.horses; i++) {
+        carousel.place(i, spot)
+        const d = Math.hypot(spot.x - board.x, spot.z - board.z)
+        if (d < best) {
+          best = d
+          carousel.horse = i
+        }
+      }
+      ride.rideTime = 0
+    },
+    seat(out) {
+      return carousel.seat(out)
+    },
+    get done() {
+      return ride.rideTime >= (r.turns * TAU) / c.speed
+    },
+    end() {
+      carousel.horse = -1
+    },
+  }
+  return ride
 }
 
 // 聖誕樹四周一圈路燈，燈串從一盞拉到下一盞（繞一圈）
@@ -194,13 +238,19 @@ function createCarousel(c) {
   spin.add(horses)
 
   const dummy = new THREE.Object3D()
+  let time = 0
+  // 第 i 匹木馬的位置與面向（轉盤自己的座標）
+  function poseHorse(target, i) {
+    const a = (i / c.horses) * TAU
+    const bob = Math.sin(time * c.bobSpeed + a * 2) * c.bob // 相鄰的木馬一上一下
+    target.position.set(Math.sin(a) * ring, c.platform + CAROUSEL.horseHeight + bob, Math.cos(a) * ring)
+    target.rotation.set(0, a + Math.PI / 2, 0) // 面向轉動的方向
+  }
   function update(elapsed) {
+    time = elapsed
     spin.rotation.y = elapsed * c.speed
     for (let i = 0; i < c.horses; i++) {
-      const a = (i / c.horses) * TAU
-      const bob = Math.sin(elapsed * c.bobSpeed + a * 2) * c.bob // 相鄰的木馬一上一下
-      dummy.position.set(Math.sin(a) * ring, c.platform + CAROUSEL.horseHeight + bob, Math.cos(a) * ring)
-      dummy.rotation.set(0, a + Math.PI / 2, 0) // 面向轉動的方向
+      poseHorse(dummy, i)
       dummy.updateMatrix()
       horses.setMatrixAt(i, dummy.matrix)
     }
@@ -209,9 +259,33 @@ function createCarousel(c) {
   update(0)
   fitMovingBounds(horses, c.bob) // 木馬上下動：包圍球放大上下的幅度
 
+  // 搭乘（spec 18.4）：座位跟著木馬（眼睛在馬鞍上面、柱子後面）
+  const seatAnchor = new THREE.Object3D()
+  const eye = new THREE.Object3D()
+  const e = rideConfig.carousel.eye
+  eye.position.set(0, e.y, e.z)
+  seatAnchor.add(eye)
+  spin.add(seatAnchor)
+  const forward = new THREE.Vector3()
+
   return {
     object: spin,
     update,
+    horse: -1, // 搭的是第幾匹（沒人搭是 -1）
+    /** 第 i 匹木馬現在的世界座標 */
+    place(i, out) {
+      poseHorse(seatAnchor, i)
+      return seatAnchor.getWorldPosition(out)
+    },
+    /** 搭乘中：眼睛的世界座標、面向（同 rides.js 的 seat） */
+    seat(out) {
+      poseHorse(seatAnchor, this.horse)
+      eye.getWorldPosition(out.position)
+      eye.getWorldDirection(forward)
+      out.heading = Math.atan2(forward.x, -forward.z)
+      out.pitch = 0
+      return out
+    },
     dispose() {
       built.dispose()
       geometry.dispose()

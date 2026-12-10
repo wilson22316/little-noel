@@ -30,10 +30,11 @@ const EPSILON = 1e-6
  * - room 是室內的空間：左右牆、後牆、前牆的內面，facade 是門口那面外牆，floor、ceiling 是地板和天花板的高度
  * - anchors：室內的位置（{ x, y, z, ry? }，ry 是面向，同 rotation.y），例如從煙囪進屋站的地方 hearth
  * - interactions：室內的互動點（同 interactions.js，x、z 是建築自己的座標，可以是 getter）
+ * - clicks：室內可以點的東西 [{ object, run(), enabled?() }]（階段 7：點小狗小貓，spec 18.5）；室內顯示時才點得到
  * - update 的 player：玩家在建築自己座標的位置 { x, z }
  * - context：階段 5 的互動要用的東西（activities/activities.js 的 createActivityContext）
  */
-export function createEntrances({ scene, collision, interactions, context }) {
+export function createEntrances({ scene, collision, interactions, clicks, context }) {
   const modules = new Map() // 地點 → 室內模組的 Promise
   const entries = new Map() // 入口 → 狀態
   let inside = null // 玩家在哪個入口的屋裡
@@ -60,6 +61,7 @@ export function createEntrances({ scene, collision, interactions, context }) {
       colliders: entrance.colliders, // 目前生效的碰撞：外殼，室內載入後換成室內的
       floors: [],
       points: [], // 室內的互動點（世界座標，加在 interactions 裡）
+      clicks: [], // 室內可以點的東西（加在 clicks 裡）
       open: 0, // 門開的程度
     }
     const { x, z } = entrance.doorway
@@ -91,6 +93,7 @@ export function createEntrances({ scene, collision, interactions, context }) {
     for (const c of entry.colliders) collision.remove(c)
     for (const f of entry.floors) collision.removeFloor(f)
     for (const p of entry.points) interactions.remove(p)
+    for (const c of entry.clicks) clicks.remove(c)
     if (entry.interior) {
       scene.remove(entry.interior.object)
       entry.interior.dispose()
@@ -145,6 +148,18 @@ export function createEntrances({ scene, collision, interactions, context }) {
         },
         enabled: () => inside === entry && (p.enabled?.() ?? true),
         run: () => p.run(),
+      }),
+    )
+    // 室內可以點的東西：物件在室內的 Group 裡，室內隱藏時射線不算（clicks.js），所以只有顯示中的室內點得到
+    entry.clicks = (interior.clicks ?? []).map((c) =>
+      clicks.add({
+        object: c.object,
+        indoor: true,
+        react() {
+          if (c.enabled && !c.enabled()) return null
+          c.run()
+          return {}
+        },
       }),
     )
     entry.interior = interior

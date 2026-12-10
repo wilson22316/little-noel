@@ -32,6 +32,10 @@ export const uiConfig = {
       dropGift: '丟禮物進煙囪',
       chimney: '從煙囪進屋',
       placeGift: '放禮物',
+      // 階段 7（spec 18）：對象是設施的 id，targets 不列，按鈕只顯示動詞
+      rideWheel: '搭摩天輪',
+      rideCoaster: '搭雲霄飛車',
+      rideCarousel: '搭旋轉木馬',
     },
     targets: {
       dog: '小狗',
@@ -69,6 +73,21 @@ export const uiConfig = {
     },
   },
   volumeStep: 5, // 設定頁的音量滑桿一格是幾 %
+
+  // 遊樂設施（階段 7、spec 18）：搭乘中畫面底部的名稱和「下來」按鈕；遊樂園地點卡片上的搭乘按鈕
+  rides: {
+    names: { 'ferris-wheel': '摩天輪', coaster: '雲霄飛車', carousel: '旋轉木馬' }, // world 寫入 stores.world.ride 的 id
+    leave: '下來',
+    lookHint: '拖曳看四周',
+    // 地點卡片上的按鈕（按了直接傳送過去坐好）：地點 id → [{ ride: 設施 id, label }]
+    cardButtons: {
+      park: [
+        { ride: 'ferris-wheel', label: '搭摩天輪' },
+        { ride: 'coaster', label: '搭雲霄飛車' },
+        { ride: 'carousel', label: '搭旋轉木馬' },
+      ],
+    },
+  },
 
   // 鳥瞰（spec 17）：按鈕、歡迎卡片、地點卡片、操作提示
   birdsEye: {

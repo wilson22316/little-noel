@@ -49,6 +49,13 @@ export function createPets({ dog: dogSpot, cat: catSpot, facing, floorY, context
   const rollAxis = new THREE.Vector3(-toCushion.x, 0, -toCushion.y).cross(UP).negate() // 往遠離小貓的方向滾
   let player = { x: 0, z: 0 }
 
+  // 戳小貓：喵一聲，走去玩毛線球（走開的時候不能戳）
+  const canPoke = () => cat.state === 'sleep' || cat.state === 'look'
+  function pokeCat() {
+    cat.state = 'toYarn'
+    context.sound('meow')
+  }
+
   /** 小狗開心：站起來面向玩家、搖尾巴、跳幾下（被摸、禮物送完的時候） */
   function cheerDog() {
     dog.state = 'happy'
@@ -145,18 +152,12 @@ export function createPets({ dog: dogSpot, cat: catSpot, facing, floorY, context
     // 互動點（建築自己的座標）
     interactions: [
       { kind: 'pet', target: 'dog', x: dogSpot.x, z: dogSpot.z, radius: p.interactRadius, run: cheerDog },
-      {
-        kind: 'poke',
-        target: 'cat',
-        x: catSpot.x,
-        z: catSpot.z,
-        radius: p.interactRadius,
-        enabled: () => cat.state === 'sleep' || cat.state === 'look', // 走去玩的時候不能戳
-        run() {
-          cat.state = 'toYarn'
-          context.sound('meow')
-        },
-      },
+      { kind: 'poke', target: 'cat', x: catSpot.x, z: catSpot.z, radius: p.interactRadius, enabled: canPoke, run: pokeCat },
+    ],
+    // 點小狗小貓（階段 7、spec 18.5）：反應和上面的互動一樣
+    clicks: [
+      { object: dog.model.object, run: cheerDog },
+      { object: cat.model.object, enabled: canPoke, run: pokeCat },
     ],
     /** 禮物送完：小狗開心一下 */
     celebrate: cheerDog,

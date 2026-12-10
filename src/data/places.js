@@ -18,7 +18,7 @@ export const places = [
   { id: 'post-office', name: 'Elf Post Office', nameZh: '郵局', ring: 'middle', angle: 0, enterable: true, phase: 3, intro: '小精靈工作的寶藍色郵局。可以進去寫信給聖誕老人，也可以換上聖誕老人裝、領禮物袋去送禮。', signs: { santaMailbox: 'Letters to Santa' } },
   { id: 'gingerbread', name: 'The Great Gingerbread House', nameZh: '超巨大薑餅屋', ring: 'middle', angle: 180, enterable: true, phase: 3, intro: '用薑餅、糖霜和軟糖蓋成的超巨大薑餅屋，屋頂鋪著粉彩糖片，可以走進去。' },
   { id: 'ski', name: 'Snowcap Slopes', nameZh: '雪山滑雪場', ring: 'outer', angle: 0, enterable: false, phase: 4, major: true, intro: '島北邊的雪山，有雙人纜車和滑雪道，山腳有一間小木屋和雪人。', signs: { lodge: 'Ski Lodge' } },
-  { id: 'park', name: 'Twinkle Park', nameZh: '遊樂園', ring: 'outer', angle: 45, enterable: false, phase: 4, major: true, intro: '有摩天輪和旋轉木馬的遊樂園，入口是拐杖糖拱門，夜晚燈泡全部亮起來。', signs: { tickets: 'Tickets', popcorn: 'Popcorn' } },
+  { id: 'park', name: 'Twinkle Park', nameZh: '遊樂園', ring: 'outer', angle: 45, enterable: false, phase: 4, major: true, intro: '有摩天輪、旋轉木馬和紅色雲霄飛車的遊樂園，入口是拐杖糖拱門，夜晚燈泡全部亮起來。三種設施都可以搭。', signs: { tickets: 'Tickets', popcorn: 'Popcorn', coaster: 'Reindeer Rush' } },
   { id: 'harbor', name: 'Holly Harbor', nameZh: '港口', ring: 'outer', angle: 135, radius: 262, enterable: false, phase: 4, major: true, intro: '海邊的港口，有紅白條紋的燈塔、伸到海上的碼頭和搖晃的船，碼頭走得上去。', signs: { office: 'Harbor Master' } },
   // 湖邊小屋能不能進入待確認（spec 7），先填 false
   { id: 'lake-cabin', name: 'Frosty Lake Cabin', nameZh: '湖邊小屋', ring: 'outer', angle: 225, enterable: false, phase: 4, major: true, intro: '結冰的湖邊有一間原木小屋，湖面走得上去，岸邊有火堆和長椅。' },

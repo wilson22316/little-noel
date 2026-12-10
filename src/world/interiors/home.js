@@ -222,6 +222,7 @@ export function createInterior(context) {
     room,
     anchors,
     interactions: activities.interactions,
+    clicks: activities.clicks,
     update(dt, elapsed, options) {
       twinkle(elapsed)
       fire.update(elapsed)
